@@ -1,38 +1,31 @@
-// @Param('id') url içindeki id değişkenini alır.
-// @Body ise istek gövdesinden veri alır.
-// UserService kullandığımızdan importladık.
-// Ayrıca Controller,Get,Post gibi decoratorler kullanıyoruz.
+import { Body, Controller, Patch } from '@nestjs/common';
+import { Param } from '@nestjs/common';
+import { Get, Post } from '@nestjs/common';
 import { UsersService } from './users.service';
-import { Get, Param, Post, Body } from '@nestjs/common';
-import { Controller } from '@nestjs/common';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
 
-// Decorator içine users yazarak endpoint tarafında /users olarak ulaşılmasını sağladık.
 @Controller('users')
 export class UsersController {
-  // Burada UserService kullanabilmek için constructor kullandık.
-  userService: UsersService;
-
+  usersService: UsersService;
   constructor(userService: UsersService) {
-    this.userService = userService;
+    this.usersService = userService;
   }
-  // Burada endpointlerimizi yazmaya başlıyoruz. GET /users , GET /users/:id , POST /users
-  // Get /users endpointini yazıyoruz.
   @Get()
   findAll() {
-    return this.userService.findAll();
+    return this.usersService.findAll();
   }
-  // Get /users/:id endpointini yazıyoruz.
-  // Param ile id'yi kullanmaya başladık.
   @Get(':id')
   findOne(@Param('id') id: string) {
-    return this.userService.findOne(Number(id)); // Burada Number() ile değişkeni sayı tipine dönüştürdük.
+    return this.usersService.findOne(Number(id));
   }
-  // Post /users endpointini yazıyoruz.
-  // Burada sıradaki id'ye eleman eklemesi yazıcaz.
-  // Body bize istek gövdesindeki verileri almamıza yarayacak.
-  // Mesela body.firstName gibi kullanımlarla içeriğe erişebiliriz.
   @Post()
-  create(@Body() body: { firstName: string; lastName: string; email: string }) {
-    return this.userService.create(body.firstName, body.lastName, body.email);
+  create(@Body() body: CreateUserDto) {
+    return this.usersService.create(body.firstName, body.lastName, body.email);
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() body: UpdateUserDto) {
+    return this.usersService.update(Number(id), body);
   }
 }
