@@ -3,17 +3,14 @@ import { New } from './entities/news.entity';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { UpdateNewDto } from './dto/update-news.dto';
+import { CreateNewDto } from './dto/create-news.dto';
 
 @Injectable()
 export class NewsService {
-  newRepository: Repository<New>;
-
   constructor(
     @InjectRepository(New)
-    newRepository: Repository<New>,
-  ) {
-    this.newRepository = newRepository;
-  }
+    private newRepository: Repository<New>,
+  ) {}
 
   findAll() {
     return this.newRepository.find();
@@ -29,11 +26,8 @@ export class NewsService {
     return foundNew;
   }
 
-  create(title: string, body: string) {
-    const newNew = this.newRepository.create({
-      title,
-      body,
-    });
+  create(body: CreateNewDto) {
+    const newNew = this.newRepository.create(body);
     return this.newRepository.save(newNew);
   }
   async update(id: number, body: UpdateNewDto) {

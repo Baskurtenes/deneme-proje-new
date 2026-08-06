@@ -7,10 +7,8 @@ import { UpdateUserDto } from './dto/update-user.dto';
 
 @Controller('users')
 export class UsersController {
-  usersService: UsersService;
-  constructor(userService: UsersService) {
-    this.usersService = userService;
-  }
+  constructor(private usersService: UsersService) {}
+
   @Get()
   findAll() {
     return this.usersService.findAll();
@@ -21,7 +19,7 @@ export class UsersController {
   }
   @Post()
   create(@Body() body: CreateUserDto) {
-    return this.usersService.create(body.firstName, body.lastName, body.email);
+    return this.usersService.create(body);
   }
 
   @Patch(':id')

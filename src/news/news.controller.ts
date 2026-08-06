@@ -6,10 +6,7 @@ import { UpdateNewDto } from './dto/update-news.dto';
 
 @Controller('news')
 export class NewsController {
-  newService: NewsService;
-  constructor(newService: NewsService) {
-    this.newService = newService;
-  }
+  constructor(private newService: NewsService) {}
 
   @Get()
   findAll() {
@@ -22,7 +19,7 @@ export class NewsController {
 
   @Post()
   create(@Body() body: CreateNewDto) {
-    return this.newService.create(body.title, body.body);
+    return this.newService.create(body);
   }
   @Patch(':id')
   update(@Param('id') id: number, @Body() body: UpdateNewDto) {

@@ -1,18 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from './entities/user.entity';
+import { User } from './entities/users.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { CreateUserDto } from './dto/create-user.dto';
 
 @Injectable()
 export class UsersService {
-  userRepository: Repository<User>;
   constructor(
     @InjectRepository(User)
-    userRepository: Repository<User>,
-  ) {
-    this.userRepository = userRepository;
-  }
+    private userRepository: Repository<User>,
+  ) {}
   findAll() {
     return this.userRepository.find();
   }
@@ -24,12 +22,8 @@ export class UsersService {
     }
     return user;
   }
-  create(firstName: string, lastName: string, email: string) {
-    const user = this.userRepository.create({
-      firstName,
-      lastName,
-      email,
-    });
+  create(body: CreateUserDto) {
+    const user = this.userRepository.create(body);
     return this.userRepository.save(user);
   }
   async update(id: number, body: UpdateUserDto) {
