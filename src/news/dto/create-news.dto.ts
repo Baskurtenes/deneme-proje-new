@@ -8,4 +8,7 @@ export class CreateNewDto {
   @IsNotEmpty()
   @IsString()
   body!: string;
+
+  @IsNotEmpty()
+  authorId!: number;
 }

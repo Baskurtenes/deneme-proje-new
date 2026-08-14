@@ -13,6 +13,6 @@ export class New {
   @Column()
   body!: string;
 
-  @ManyToOne(() => User, (x) => x.news)
-  user!: User;
+  @ManyToOne(() => User, (y) => y.writtenNews)
+  author!: User;
 }

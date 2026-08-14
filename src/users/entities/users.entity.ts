@@ -1,6 +1,6 @@
 import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
-import { OneToMany } from 'typeorm';
 import { New } from '../../news/entities/news.entity';
+import { OneToMany } from 'typeorm';
 
 @Entity('users')
 export class User {
@@ -16,6 +16,6 @@ export class User {
   @Column({ unique: true })
   email!: string;
 
-  @OneToMany(() => New, (u) => u.user)
-  news!: New[];
+  @OneToMany(() => New, (x) => x.author)
+  writtenNews!: New[];
 }

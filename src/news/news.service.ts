@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { New } from './entities/news.entity';
+import { User } from '../users/entities/users.entity';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { UpdateNewDto } from './dto/update-news.dto';
@@ -10,6 +11,9 @@ export class NewsService {
   constructor(
     @InjectRepository(New)
     private newRepository: Repository<New>,
+
+    @InjectRepository(User)
+    private userRepository: Repository<User>,
   ) {}
 
   findAll() {
@@ -26,10 +30,20 @@ export class NewsService {
     return foundNew;
   }
 
-  create(body: CreateNewDto) {
-    const newNew = this.newRepository.create(body);
+  async create(body: CreateNewDto) {
+    const authorUser = await this.userRepository.findOneBy({
+      id: body.authorId,
+    });
+
+    const newNew = this.newRepository.create({
+      title: body.title,
+      body: body.body,
+      author: authorUser!,
+    });
+
     return this.newRepository.save(newNew);
   }
+
   async update(id: number, body: UpdateNewDto) {
     const updateNew = await this.findOne(id);
     this.newRepository.merge(updateNew, body);
