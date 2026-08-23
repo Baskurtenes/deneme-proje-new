@@ -17,11 +17,21 @@ export class NewsService {
   ) {}
 
   findAll() {
-    return this.newRepository.find();
+    return this.newRepository.find({
+      relations: {
+        author: true,
+      },
+    });
   }
-
   async findOne(id: number) {
-    const foundNew = await this.newRepository.findOneBy({ id: id });
+    const foundNew = await this.newRepository.findOne({
+      where: {
+        id: id,
+      },
+      relations: {
+        author: true,
+      },
+    });
 
     if (!foundNew) {
       throw new NotFoundException('Haber Bulunamadı');

@@ -26,4 +26,16 @@ export class UsersController {
   update(@Param('id') id: string, @Body() body: UpdateUserDto) {
     return this.usersService.update(Number(id), body);
   }
+  @Post(':userId/read/:newsId')
+  markNewsAsRead(
+    @Param('userId') userId: string,
+    @Param('newsId') newsId: string,
+  ) {
+    return this.usersService.markNewsAsRead(Number(userId), Number(newsId));
+  }
+
+  @Get(':userId/read-news')
+  getReadNews(@Param('userId') userId: string) {
+    return this.usersService.getReadNews(Number(userId));
+  }
 }

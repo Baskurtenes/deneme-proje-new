@@ -1,6 +1,7 @@
 import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
 import { New } from '../../news/entities/news.entity';
 import { OneToMany } from 'typeorm';
+import { ManyToMany, JoinTable } from 'typeorm';
 
 @Entity('users')
 export class User {
@@ -18,4 +19,10 @@ export class User {
 
   @OneToMany(() => New, (x) => x.author)
   writtenNews!: New[];
+
+  @ManyToMany(() => New, (a) => a.readers)
+  @JoinTable({
+    name: 'user_read_news',
+  })
+  readNews!: New[];
 }
