@@ -1,4 +1,5 @@
 import { IsNotEmpty, IsString } from 'class-validator';
+import { IsInt } from 'class-validator';
 
 export class CreateNewDto {
   @IsNotEmpty()
@@ -11,4 +12,7 @@ export class CreateNewDto {
 
   @IsNotEmpty()
   authorId!: number;
+
+  @IsInt()
+  categoryId!: number;
 }

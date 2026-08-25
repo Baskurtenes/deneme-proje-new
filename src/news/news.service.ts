@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { UpdateNewDto } from './dto/update-news.dto';
 import { CreateNewDto } from './dto/create-news.dto';
+import { Category } from '../categories/entities/category.entity';
 
 @Injectable()
 export class NewsService {
@@ -14,12 +15,16 @@ export class NewsService {
 
     @InjectRepository(User)
     private userRepository: Repository<User>,
+
+    @InjectRepository(Category)
+    private readonly categoryRepository: Repository<Category>,
   ) {}
 
   findAll() {
     return this.newRepository.find({
       relations: {
         author: true,
+        category: true,
       },
     });
   }
@@ -30,6 +35,7 @@ export class NewsService {
       },
       relations: {
         author: true,
+        category: true,
       },
     });
 
@@ -45,10 +51,23 @@ export class NewsService {
       id: body.authorId,
     });
 
+    if (!authorUser) {
+      throw new NotFoundException('Kullanıcı bulunamadı');
+    }
+
+    const category = await this.categoryRepository.findOneBy({
+      id: body.categoryId,
+    });
+
+    if (!category) {
+      throw new NotFoundException('Kategori bulunamadı');
+    }
+
     const newNew = this.newRepository.create({
       title: body.title,
       body: body.body,
-      author: authorUser!,
+      author: authorUser,
+      category: category,
     });
 
     return this.newRepository.save(newNew);
