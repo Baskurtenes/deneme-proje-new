@@ -11,8 +11,10 @@ export class CreateNewDto {
   body!: string;
 
   @IsNotEmpty()
+  @IsInt()
   authorId!: number;
 
+  @IsNotEmpty()
   @IsInt()
   categoryId!: number;
 }

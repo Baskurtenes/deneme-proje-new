@@ -26,6 +26,7 @@ export class UsersController {
   update(@Param('id') id: string, @Body() body: UpdateUserDto) {
     return this.usersService.update(Number(id), body);
   }
+
   @Post(':userId/read/:newsId')
   markNewsAsRead(
     @Param('userId') userId: string,

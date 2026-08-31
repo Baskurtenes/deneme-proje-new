@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersModule } from './users/users.module';
 import { NewsModule } from './news/news.module';
 import { CategoriesModule } from './categories/categories.module';
+import { AuthenticationModule } from './authentication/authentication.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { CategoriesModule } from './categories/categories.module';
     UsersModule,
     NewsModule,
     CategoriesModule,
+    AuthenticationModule,
   ],
   controllers: [],
   providers: [],

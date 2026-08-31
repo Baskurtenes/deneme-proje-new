@@ -5,6 +5,7 @@ import { User } from './entities/users.entity';
 import { New } from '../news/entities/news.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
@@ -26,9 +27,24 @@ export class UsersService {
     }
     return user;
   }
-  create(body: CreateUserDto) {
-    const user = this.userRepository.create(body);
-    return this.userRepository.save(user);
+  async create(body: CreateUserDto) {
+    const hashedPassword = await bcrypt.hash(body.password, 10);
+
+    const user = this.userRepository.create({
+      firstName: body.firstName,
+      lastName: body.lastName,
+      email: body.email,
+      password: hashedPassword,
+    });
+
+    const savedUser = await this.userRepository.save(user);
+
+    return {
+      id: savedUser.id,
+      firstName: savedUser.firstName,
+      lastName: savedUser.lastName,
+      email: savedUser.email,
+    };
   }
   async update(id: number, body: UpdateUserDto) {
     const user = await this.findOne(id);
