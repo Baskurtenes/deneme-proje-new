@@ -1,22 +1,43 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { APP_GUARD } from '@nestjs/core';
 
 import { User } from '../users/entities/users.entity';
+
 import { AuthenticationService } from './authentication.service';
 import { AuthenticationController } from './authentication.controller';
+
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { RolesGuard } from './guards/roles.guard';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User]),
+
     JwtModule.register({
       secret: process.env.JWT_SECRET ?? 'dev-secret-key',
+
       signOptions: {
         expiresIn: '1h',
       },
     }),
   ],
-  providers: [AuthenticationService],
+
+  providers: [
+    AuthenticationService,
+
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+  ],
+
   controllers: [AuthenticationController],
 })
 export class AuthenticationModule {}

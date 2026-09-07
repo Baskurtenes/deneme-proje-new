@@ -12,9 +12,5 @@ export class CreateNewDto {
 
   @IsNotEmpty()
   @IsInt()
-  authorId!: number;
-
-  @IsNotEmpty()
-  @IsInt()
   categoryId!: number;
 }

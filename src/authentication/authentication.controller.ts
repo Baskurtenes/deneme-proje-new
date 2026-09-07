@@ -1,28 +1,16 @@
-import { Body, Controller, Post, Res } from '@nestjs/common';
-import type { Response } from 'express';
+import { Body, Controller, Post } from '@nestjs/common';
 
 import { AuthenticationService } from './authentication.service';
 import { LoginDto } from './dto/login.dto';
+import { Public } from './decorators/public.decorator';
 
 @Controller('authentication')
 export class AuthenticationController {
   constructor(private authenticationService: AuthenticationService) {}
 
+  @Public()
   @Post('login')
-  async login(
-    @Body() body: LoginDto,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const result = await this.authenticationService.login(body);
-
-    response.cookie('access_token', result.token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 1000,
-    });
-
-    return {
-      message: 'Login başarılı',
-    };
+  login(@Body() body: LoginDto) {
+    return this.authenticationService.login(body);
   }
 }

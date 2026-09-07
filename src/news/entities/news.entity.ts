@@ -15,12 +15,15 @@ export class New {
   @Column()
   body!: string;
 
+  // Haberler için yazar bilgisi.
   @ManyToOne(() => User, (y) => y.writtenNews)
   author!: User;
 
+  // Haberi hangi kullanıcıların okuduğu bilgisi.
   @ManyToMany(() => User, (b) => b.readNews)
   readers!: User[];
 
+  // Haberlerin hangi kategoriye ait olduğu bilgisi
   @ManyToOne(() => Category, (category) => category.news)
   category!: Category;
 }

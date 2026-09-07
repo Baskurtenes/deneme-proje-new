@@ -20,6 +20,7 @@ export class NewsService {
     private readonly categoryRepository: Repository<Category>,
   ) {}
 
+  // Tüm haberleri getirme metodu.
   findAll() {
     return this.newRepository.find({
       relations: {
@@ -28,6 +29,8 @@ export class NewsService {
       },
     });
   }
+
+  // Belirli bir haberi getirme metodu.
   async findOne(id: number) {
     const foundNew = await this.newRepository.findOne({
       where: {
@@ -46,9 +49,10 @@ export class NewsService {
     return foundNew;
   }
 
-  async create(body: CreateNewDto) {
+  // Haber yaratma metodu. authorId, JWT'den gelen giriş yapmış kullanıcıdır.
+  async create(body: CreateNewDto, authorId: number) {
     const authorUser = await this.userRepository.findOneBy({
-      id: body.authorId,
+      id: authorId,
     });
 
     if (!authorUser) {
@@ -73,6 +77,7 @@ export class NewsService {
     return this.newRepository.save(newNew);
   }
 
+  // Haberde değişiklik yapmak istersek kullanacağımız metot.
   async update(id: number, body: UpdateNewDto) {
     const updateNew = await this.findOne(id);
     this.newRepository.merge(updateNew, body);

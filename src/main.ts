@@ -5,6 +5,7 @@ import { AppModule } from './app.module';
 async function main() {
   const app = await NestFactory.create(AppModule);
 
+  // Uygulama genelinde dto'ların kontrolünü yapar.
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

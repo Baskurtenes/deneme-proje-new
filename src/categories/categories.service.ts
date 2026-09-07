@@ -12,16 +12,19 @@ export class CategoriesService {
     private readonly categoryRepository: Repository<Category>,
   ) {}
 
+  // Tüm kategorileri getiren metot.
   findAll() {
     return this.categoryRepository.find();
   }
 
+  // Yeni bir kategori yaratmak için kullanılan metot.
   create(body: CreateCategoryDto) {
     const category = this.categoryRepository.create(body);
 
     return this.categoryRepository.save(category);
   }
 
+  // Kategori ismi ile içindeki haberleri bulan metot.
   async findNewsByCategory(name: string) {
     const category = await this.categoryRepository.findOne({
       where: { name: name },

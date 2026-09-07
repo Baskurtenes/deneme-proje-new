@@ -25,6 +25,7 @@ export class AuthenticationService {
         id: true,
         email: true,
         password: true,
+        role: true,
       },
     });
 
@@ -38,11 +39,14 @@ export class AuthenticationService {
       throw new UnauthorizedException('Email veya şifre yanlış');
     }
 
-    const token = this.jwtService.sign({
+    const accessToken = await this.jwtService.signAsync({
       userId: user.id,
       email: user.email,
+      role: user.role,
     });
 
-    return { token };
+    return {
+      accessToken,
+    };
   }
 }

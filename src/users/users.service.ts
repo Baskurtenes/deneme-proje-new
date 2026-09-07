@@ -16,9 +16,11 @@ export class UsersService {
     private newsRepository: Repository<New>,
   ) {}
 
+  // Tüm kullanıcıları getirme işlemi.
   findAll() {
     return this.userRepository.find();
   }
+  // İstediğimiz bir kullanıcıyı getiriyoruz.
   async findOne(id: number) {
     const user = await this.userRepository.findOneBy({ id: id });
 
@@ -27,6 +29,8 @@ export class UsersService {
     }
     return user;
   }
+
+  // Burada yeni bir kullanıcı yaratıyoruz.
   async create(body: CreateUserDto) {
     const hashedPassword = await bcrypt.hash(body.password, 10);
 
@@ -46,12 +50,24 @@ export class UsersService {
       email: savedUser.email,
     };
   }
+
+  // Burada kullanıcının değiştirmek istediği bilgileri değiştiriyoruz.
   async update(id: number, body: UpdateUserDto) {
     const user = await this.findOne(id);
+
+    if (body.password) {
+      body.password = await bcrypt.hash(body.password, 10);
+    }
+
     this.userRepository.merge(user, body);
-    return this.userRepository.save(user);
+
+    await this.userRepository.save(user);
+
+    return this.findOne(id);
   }
-  async markNewsAsRead(userId: number, newsId: number) {
+
+  // Burada kullanıcının okuduğu haberler listesine yenisini ekliyoruz.
+  async addNewsToReadList(userId: number, newsId: number) {
     const user = await this.userRepository.findOne({
       where: {
         id: userId,
@@ -78,6 +94,7 @@ export class UsersService {
     return this.userRepository.save(user);
   }
 
+  // Kullanıcının okuduğu haberlerin listesini getiriyoruz.
   async getReadNews(userId: number) {
     const user = await this.userRepository.findOne({
       where: {
