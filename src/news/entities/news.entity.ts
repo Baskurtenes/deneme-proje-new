@@ -1,11 +1,16 @@
-import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Entity,
+  Column,
+  PrimaryGeneratedColumn,
+  ManyToOne,
+  ManyToMany,
+} from 'typeorm';
+
 import { User } from '../../users/entities/users.entity';
-import { ManyToOne } from 'typeorm';
-import { ManyToMany } from 'typeorm';
 import { Category } from '../../categories/entities/category.entity';
 
 @Entity('news')
-export class New {
+export class NewsArticle {
   @PrimaryGeneratedColumn()
   id!: number;
 
@@ -15,15 +20,15 @@ export class New {
   @Column()
   body!: string;
 
-  // Haberler için yazar bilgisi.
-  @ManyToOne(() => User, (y) => y.writtenNews)
+  // Haberi kim yazdı.
+  @ManyToOne(() => User, (user) => user.writtenNews)
   author!: User;
 
-  // Haberi hangi kullanıcıların okuduğu bilgisi.
-  @ManyToMany(() => User, (b) => b.readNews)
+  // Bu haberi hangi kullanıcılar okumuş (User entity'sindeki readNews'in karşılığı).
+  @ManyToMany(() => User, (user) => user.readNews)
   readers!: User[];
 
-  // Haberlerin hangi kategoriye ait olduğu bilgisi
+  // Haberin hangi kategoriye ait olduğu.
   @ManyToOne(() => Category, (category) => category.news)
   category!: Category;
 }

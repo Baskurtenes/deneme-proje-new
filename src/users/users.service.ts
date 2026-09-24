@@ -1,36 +1,41 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from './entities/users.entity';
-import { New } from '../news/entities/news.entity';
-import { UpdateUserDto } from './dto/update-user.dto';
-import { CreateUserDto } from './dto/create-user.dto';
 import * as bcrypt from 'bcrypt';
+
+import { User } from './entities/users.entity';
+import { NewsArticle } from '../news/entities/news.entity';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User)
     private userRepository: Repository<User>,
-    @InjectRepository(New)
-    private newsRepository: Repository<New>,
+
+    @InjectRepository(NewsArticle)
+    private newsRepository: Repository<NewsArticle>,
   ) {}
 
   // Tüm kullanıcıları getirme işlemi.
   findAll() {
     return this.userRepository.find();
   }
+
   // İstediğimiz bir kullanıcıyı getiriyoruz.
   async findOne(id: number) {
-    const user = await this.userRepository.findOneBy({ id: id });
+    const user = await this.userRepository.findOneBy({ id });
 
     if (!user) {
       throw new NotFoundException('Kullanıcı Bulunamadı');
     }
+
     return user;
   }
 
-  // Burada yeni bir kullanıcı yaratıyoruz.
+  // Yeni bir kullanıcı yaratıyoruz. Şifre, database'e düz metin olarak
+  // değil, bcrypt ile hash'lenmiş haliyle kaydediliyor.
   async create(body: CreateUserDto) {
     const hashedPassword = await bcrypt.hash(body.password, 10);
 
@@ -51,7 +56,8 @@ export class UsersService {
     };
   }
 
-  // Burada kullanıcının değiştirmek istediği bilgileri değiştiriyoruz.
+  // Kullanıcının bilgilerini günceller. Şifre de değiştiriliyorsa
+  // tekrar bcrypt ile hash'lenir.
   async update(id: number, body: UpdateUserDto) {
     const user = await this.findOne(id);
 
@@ -66,24 +72,18 @@ export class UsersService {
     return this.findOne(id);
   }
 
-  // Burada kullanıcının okuduğu haberler listesine yenisini ekliyoruz.
+  // Kullanıcının okuduğu haberler listesine yenisini ekler.
   async addNewsToReadList(userId: number, newsId: number) {
     const user = await this.userRepository.findOne({
-      where: {
-        id: userId,
-      },
-      relations: {
-        readNews: true,
-      },
+      where: { id: userId },
+      relations: { readNews: true },
     });
 
     if (!user) {
       throw new NotFoundException('Kullanıcı Bulunamadı');
     }
 
-    const news = await this.newsRepository.findOneBy({
-      id: newsId,
-    });
+    const news = await this.newsRepository.findOneBy({ id: newsId });
 
     if (!news) {
       throw new NotFoundException('Haber Bulunamadı');
@@ -94,15 +94,11 @@ export class UsersService {
     return this.userRepository.save(user);
   }
 
-  // Kullanıcının okuduğu haberlerin listesini getiriyoruz.
+  // Kullanıcının okuduğu haberlerin listesini getirir.
   async getReadNews(userId: number) {
     const user = await this.userRepository.findOne({
-      where: {
-        id: userId,
-      },
-      relations: {
-        readNews: true,
-      },
+      where: { id: userId },
+      relations: { readNews: true },
     });
 
     if (!user) {

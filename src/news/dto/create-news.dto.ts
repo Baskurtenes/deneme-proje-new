@@ -1,7 +1,9 @@
-import { IsNotEmpty, IsString } from 'class-validator';
-import { IsInt } from 'class-validator';
+import { IsInt, IsNotEmpty, IsString } from 'class-validator';
 
-export class CreateNewDto {
+// POST /news isteğinin body'sinin şekli.
+// Dikkat: burada "authorId" YOK — yazar bilgisi client'tan alınmıyor,
+// news.controller.ts'te @CurrentUser ile JWT'den alınıyor.
+export class CreateNewsDto {
   @IsNotEmpty()
   @IsString()
   title!: string;

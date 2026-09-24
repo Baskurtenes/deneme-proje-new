@@ -1,6 +1,6 @@
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
-import { New } from '../../news/entities/news.entity';
+import { NewsArticle } from '../../news/entities/news.entity';
 
 @Entity('categories')
 export class Category {
@@ -10,6 +10,7 @@ export class Category {
   @Column({ unique: true })
   name!: string;
 
-  @OneToMany(() => New, (news) => news.category)
-  news!: New[];
+  // Bu kategoriye ait haberler.
+  @OneToMany(() => NewsArticle, (newsArticle) => newsArticle.category)
+  news!: NewsArticle[];
 }

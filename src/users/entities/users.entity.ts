@@ -1,7 +1,13 @@
-import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
-import { New } from '../../news/entities/news.entity';
-import { OneToMany } from 'typeorm';
-import { ManyToMany, JoinTable } from 'typeorm';
+import {
+  Entity,
+  Column,
+  PrimaryGeneratedColumn,
+  OneToMany,
+  ManyToMany,
+  JoinTable,
+} from 'typeorm';
+
+import { NewsArticle } from '../../news/entities/news.entity';
 import { UserRole } from '../enums/user-role.enum';
 
 @Entity('users')
@@ -24,7 +30,7 @@ export class User {
   })
   password!: string;
 
-  // Her kullanıcı oluşturulduğunda varsayılan rol USER olur
+  // Her kullanıcı oluşturulduğunda varsayılan rol USER olur.
   @Column({
     type: 'enum',
     enum: UserRole,
@@ -32,15 +38,14 @@ export class User {
   })
   role!: UserRole;
 
-  // Burada kullanıcıların yazdığı haberlerle olan ilişki var.
-  @OneToMany(() => New, (x) => x.author)
-  writtenNews!: New[];
+  // Kullanıcının yazdığı haberler.
+  @OneToMany(() => NewsArticle, (newsArticle) => newsArticle.author)
+  writtenNews!: NewsArticle[];
 
-  // Burada kullanıcının okuduğu haberlerle olan many to many ilişkisi var.
-  // Ayrıca ara tablo olan join table burada oluşturuluyor.
-  @ManyToMany(() => New, (a) => a.readers)
+  // Kullanıcının okuduğu haberler (many-to-many, ara tablo user_read_news'te tutuluyor).
+  @ManyToMany(() => NewsArticle, (newsArticle) => newsArticle.readers)
   @JoinTable({
     name: 'user_read_news',
   })
-  readNews!: New[];
+  readNews!: NewsArticle[];
 }
