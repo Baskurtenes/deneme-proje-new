@@ -21,10 +21,7 @@ export class AuthenticationService {
     private jwtService: JwtService,
   ) {}
 
-  async login(body: LoginDto) {
-    // Kullanıcıyı email ile buluyoruz. select: password normalde
-    // gizli (users.entity.ts'te select: false), burada özellikle açıyoruz
-    // çünkü karşılaştırma yapacağız.
+  async login(body: LoginDto): Promise<{ accessToken: string }> {
     const user = await this.userRepository.findOne({
       where: {
         email: body.email,
@@ -41,22 +38,18 @@ export class AuthenticationService {
       throw new UnauthorizedException('Email veya şifre yanlış');
     }
 
-    // Client'ın gönderdiği düz metin şifreyi, database'deki bcrypt hash'i
-    // ile karşılaştırıyoruz (şifre asla geri "çözülmez", sadece karşılaştırılır).
     const passwordCorrect = await bcrypt.compare(body.password, user.password);
 
     if (!passwordCorrect) {
       throw new UnauthorizedException('Email veya şifre yanlış');
     }
 
-    // Email ve şifre doğruysa, kullanıcı bilgisini içine gömerek bir JWT üretiyoruz.
     const accessToken = await this.jwtService.signAsync({
       userId: user.id,
       email: user.email,
       role: user.role,
     });
 
-    // Giriş başarılı olduğunda otomatik bir LOGIN kaydı oluşturuyoruz.
     await this.recordAuthActivity(user.id, AuthActionType.LOGIN);
 
     return {
@@ -64,9 +57,7 @@ export class AuthenticationService {
     };
   }
 
-  async logout(userId: number) {
-    // Not: Bu, JWT'yi gerçekten geçersiz kılmaz (JWT stateless çalışır).
-    // Sadece "kullanıcı çıkış yaptı" diye bir log kaydı tutuyoruz.
+  async logout(userId: number): Promise<{ message: string }> {
     await this.recordAuthActivity(userId, AuthActionType.LOGOUT);
 
     return {
@@ -74,11 +65,10 @@ export class AuthenticationService {
     };
   }
 
-  // login() ve logout() tarafından ortak kullanılan yardımcı metot.
-  // userId: { id: userId } şeklinde veriyoruz, çünkü kullanıcıyı tekrar
-  // database'den çekmeye gerek yok — TypeORM sadece id'yi foreign key
-  // olarak yazmak için bunu yeterli buluyor.
-  private async recordAuthActivity(userId: number, actionType: AuthActionType) {
+  private async recordAuthActivity(
+    userId: number,
+    actionType: AuthActionType,
+  ): Promise<AuthActivity> {
     const activity = this.authActivityRepository.create({
       user: { id: userId },
       actionType,

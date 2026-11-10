@@ -4,10 +4,13 @@ import {
   PrimaryGeneratedColumn,
   ManyToOne,
   ManyToMany,
+  JoinTable,
+  CreateDateColumn,
 } from 'typeorm';
 
 import { User } from '../../users/entities/users.entity';
 import { Category } from '../../categories/entities/category.entity';
+import { Tag } from '../../tags/entities/tag.entity';
 
 @Entity('news')
 export class NewsArticle {
@@ -20,15 +23,29 @@ export class NewsArticle {
   @Column()
   body!: string;
 
-  // Haberi kim yazdı.
   @ManyToOne(() => User, (user) => user.writtenNews)
   author!: User;
 
-  // Bu haberi hangi kullanıcılar okumuş (User entity'sindeki readNews'in karşılığı).
   @ManyToMany(() => User, (user) => user.readNews)
   readers!: User[];
 
-  // Haberin hangi kategoriye ait olduğu.
   @ManyToOne(() => Category, (category) => category.news)
   category!: Category;
+
+  @Column({ default: false })
+  isPremium!: boolean;
+
+  // public/uploads/news/ altında saklanan dosyanın göreli yolu (örn.
+  // "/uploads/news/xyz.jpg"). ServeStaticModule zaten public/ kökünü
+  // sunduğu için ayrı bir dosya-servis mekanizması gerekmiyor.
+  @Column({ nullable: true })
+  coverImageUrl?: string;
+
+  // Owning side — join table burada tanımlanıyor, Tag tarafı sadece okuyor.
+  @ManyToMany(() => Tag, (tag) => tag.news)
+  @JoinTable({ name: 'news_tags' })
+  tags!: Tag[];
+
+  @CreateDateColumn()
+  createdAt!: Date;
 }

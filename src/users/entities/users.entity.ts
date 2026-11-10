@@ -24,13 +24,11 @@ export class User {
   @Column({ unique: true })
   email!: string;
 
-  // Şifrenin görünmemesi için select: false yapıyoruz.
   @Column({
     select: false,
   })
   password!: string;
 
-  // Her kullanıcı oluşturulduğunda varsayılan rol USER olur.
   @Column({
     type: 'enum',
     enum: UserRole,
@@ -38,14 +36,14 @@ export class User {
   })
   role!: UserRole;
 
-  // Kullanıcının yazdığı haberler.
   @OneToMany(() => NewsArticle, (newsArticle) => newsArticle.author)
   writtenNews!: NewsArticle[];
 
-  // Kullanıcının okuduğu haberler (many-to-many, ara tablo user_read_news'te tutuluyor).
   @ManyToMany(() => NewsArticle, (newsArticle) => newsArticle.readers)
   @JoinTable({
     name: 'user_read_news',
   })
+  // Kullanıcının kaydettiği/okuduğu haber listesi. Haberin toplam viewCount'u
+  // bundan değil, her okumayı kaydeden UserAction kayıtlarından hesaplanır.
   readNews!: NewsArticle[];
 }

@@ -1,10 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 
-describe('AppController (e2e)', () => {
+// Bu dosya, gerçek Postgres'e bağlanan bir Nest uygulaması ayağa kaldırır.
+// Sadece veri YAZMAYAN, davranışı doğrulayan minimal testler içerir
+// (ValidationPipe ve JwtAuthGuard'ın gerçekten çalıştığını doğrulamak için).
+describe('AppModule (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeEach(async () => {
@@ -13,17 +16,47 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    await app.init();
-  });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+    // main.ts'teki global pipe testte de aynı şekilde çalışmalı.
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      }),
+    );
+
+    await app.init();
   });
 
   afterEach(async () => {
     await app.close();
+  });
+
+  it('POST /authentication/login - geçersiz body 400 döner', () => {
+    return request(app.getHttpServer())
+      .post('/authentication/login')
+      .send({ email: 'gecersiz-email' })
+      .expect(400);
+  });
+
+  it('GET /news - token olmadan 401 döner (JwtAuthGuard global)', () => {
+    return request(app.getHttpServer()).get('/news').expect(401);
+  });
+
+  it('GET /categories - token olmadan 401 döner', () => {
+    return request(app.getHttpServer()).get('/categories').expect(401);
+  });
+
+  it('POST /users - DTOda olmayan bir alan gönderilirse 400 döner', () => {
+    return request(app.getHttpServer())
+      .post('/users')
+      .send({
+        firstName: 'Test',
+        lastName: 'User',
+        email: 'test@example.com',
+        password: '123456',
+        role: 'admin',
+      })
+      .expect(400);
   });
 });

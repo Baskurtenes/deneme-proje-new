@@ -1,8 +1,12 @@
-import { IsInt, IsNotEmpty, IsString } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 
-// POST /news isteğinin body'sinin şekli.
-// Dikkat: burada "authorId" YOK — yazar bilgisi client'tan alınmıyor,
-// news.controller.ts'te @CurrentUser ile JWT'den alınıyor.
 export class CreateNewsDto {
   @IsNotEmpty()
   @IsString()
@@ -15,4 +19,13 @@ export class CreateNewsDto {
   @IsNotEmpty()
   @IsInt()
   categoryId!: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isPremium?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  tagNames?: string[];
 }

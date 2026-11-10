@@ -6,8 +6,6 @@ import { CategoriesService } from './categories.service';
 import { CategoriesController } from './categories.controller';
 
 @Module({
-  // CategoriesService, Category repository'sini kullanacağı için
-  // entity'yi bu modüle tanıtıyoruz.
   imports: [TypeOrmModule.forFeature([Category])],
   providers: [CategoriesService],
   controllers: [CategoriesController],

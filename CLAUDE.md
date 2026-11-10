@@ -1,69 +1,134 @@
 # CLAUDE.md
 
-## Fast Authentication Implementation Workflow
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-For authentication/security work in this repository:
+## Commands
 
-- First inspect the existing codebase before changing anything.
-- Implement the required authentication features completely before teaching them to me.
-- Prefer the simplest beginner-friendly NestJS implementation that works correctly.
-- Do not introduce unnecessary abstractions, patterns, libraries, or complicated architecture.
-- Preserve the existing project structure and coding style when reasonable.
-- Fix existing code only where necessary for authentication to work correctly.
-- Do not refactor unrelated CRUD or relation code.
+```bash
+npm run build          # nest build
+npm run start           # run once
+npm run start:dev       # watch mode (use this while developing)
+npm run start:prod      # run compiled dist/main.js
+npm run lint            # eslint --fix over src, apps, libs, test
+npm run format          # prettier --write over src and test
 
-The implementation target is:
+npm run test            # jest unit tests (none currently exist under src/**/*.spec.ts)
+npm run test:watch
+npm run test:cov
+npm run test:e2e        # runs test/app.e2e-spec.ts via test/jest-e2e.json
 
-1. Authentication basics
-   - password field
-   - bcrypt hash on user creation/update when needed
-   - bcrypt compare on login
-   - LoginDto
-   - AuthenticationModule
-   - AuthenticationController
-   - AuthenticationService
-   - JWT generation
-   - simple accessToken response
+# single test file or single test name
+npx jest path/to/file.spec.ts
+npx jest -t "test name substring"
+npx jest --config ./test/jest-e2e.json -t "test name substring"   # for e2e
+```
 
-2. JWT protection
-   - verify JWT
-   - JwtAuthGuard or equivalent simple guard
-   - protect application endpoints
-   - keep login/public endpoints accessible
-   - attach authenticated payload/user information to request.user
+The app expects a local Postgres instance reachable at `localhost:5432` with user/password `postgres` and a database named `deneme_proje_new` (see "Database" below). Connection settings, `JWT_SECRET`, and `PORT` are read from environment variables (`DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`, `PORT`) with the values above as defaults — see `.env.example`. A local `.env` file is optional for development (the defaults already match local Postgres); it becomes required only when deploying somewhere the defaults don't apply.
 
-3. Current User
-   - create a simple CurrentUser decorator
-   - stop accepting authorId from the client for actions that should belong to the logged-in user
-   - use authenticated user identity where appropriate
+## Architecture
 
-4. Authorization / Roles
-   - USER / ADMIN roles
-   - role field on User
-   - include role in JWT payload
-   - Roles decorator
-   - RolesGuard
-   - demonstrate protected/admin-only endpoint behavior
-   - handle 401 vs 403 correctly
+This is a NestJS + TypeORM + PostgreSQL REST API. Nine feature modules, each following the same Controller → Service → Entity layering:
 
-Implementation preferences:
-- Prefer Bearer access tokens and returning accessToken from login unless the existing codebase already clearly uses another approach.
-- Keep DTOs, interfaces, guards and decorators small and understandable.
-- Use clear file/folder names.
-- Do not commit or push unless I explicitly ask.
-- After implementation, run appropriate build/lint/tests or inspect compile errors and fix authentication-related problems.
+- `src/users` — user accounts, registration, `/users/me`, read-news list (many-to-many with news)
+- `src/news` — news articles (entity class is `NewsArticle`, table `news`); ownership-aware update/delete, pagination/sort/filter/search on the list endpoint
+- `src/categories` — news categories (one-to-many with news); full CRUD, admin-only writes
+- `src/authentication` — login/logout, JWT issuance, global guards, auth activity log
+- `src/user-actions` — read/write/like activity log for news (logged synchronously — no queue/Redis is used)
+- `src/likes` — one `Like` per (user, news) pair (`@Unique`), also logs a `LIKE` `UserAction`
+- `src/comments` — comments on news, owner-or-admin delete
+- `src/subscriptions` — subscription plans, payments (currently using the directly injected `MockPaymentProvider`), and premium News access
+- `src/admin-stats` — small admin-only totals (`GET /admin/stats`): user/news/comment/like counts + top-5-liked news
 
-## Teaching After Implementation
+A static frontend (`public/`, plain HTML/CSS/JS) is served from the same server via `ServeStaticModule` — no separate frontend server or CORS setup.
 
-After all authentication implementation is complete:
+**Convention: thin controllers, fat services.** Controllers only extract request data (via `@Body`/`@Param`/`@CurrentUser`) and call a single service method. All orchestration (calling into other services, deciding what to log, validating existence of related records) lives in the service layer. When adding a feature, put the logic in the `*.service.ts`, not the controller.
 
-- Stop modifying code unless I explicitly request a change.
-- Teach me what was implemented file by file.
-- Start from the overall authentication flow.
-- Then explain files in a logical order.
-- Explain for a beginner using simple Turkish while keeping technical terms in English.
-- Focus on what each important piece does and why it exists.
-- Show how data flows at runtime.
-- Do not over-explain minor syntax.
-- Do not explain the next file until I say "tamam".
-- Correct misunderstandings directly.
+### Authentication & authorization
+
+- `JwtAuthGuard` and `RolesGuard` (in `src/authentication/guards/`) are registered globally via `APP_GUARD` in `authentication.module.ts`, in that order. This means **every route is protected by default** — there is no need (and no convention) to add `@UseGuards(...)` per-route.
+- `@Public()` (`src/authentication/decorators/public.decorator.ts`) is the only way to exempt a route from JWT checking. Currently only `POST /authentication/login` and `POST /users` (registration) use it.
+- `@CurrentUser()` / `@CurrentUser('userId')` (`src/authentication/decorators/current-user.decorator.ts`) reads the verified JWT payload off `request.user`, which `JwtAuthGuard` sets. Identity (author id, acting user id, etc.) must always come from this decorator, never from a client-supplied body/param field.
+- `@Roles(UserRole.ADMIN)` + `RolesGuard` gate admin-only endpoints (e.g. category creation, viewing another user's actions). Missing/invalid JWT → 401 (thrown by `JwtAuthGuard`); valid JWT but wrong role → 403 (default NestJS behavior when a guard returns `false`).
+- JWT secret: `process.env.JWT_SECRET ?? 'dev-secret-key'` in `authentication.module.ts`. Logout does **not** invalidate the token (JWT is stateless here) — it only records a log entry.
+
+### Two separate activity logs — do not merge them
+
+There are two distinct, intentionally separate logging tables. A new contributor (or Claude instance) is likely to conflate them:
+
+1. **`AuthActivity`** (`src/authentication/entities/auth-activity.entity.ts`, table `auth_activities`) — records `LOGIN`/`LOGOUT` events only. Written by `AuthenticationService.recordAuthActivity()`, called from `login()` and `logout()`.
+2. **`UserAction`** (`src/user-actions/entities/user-action.entity.ts`, table `user_actions`) — records `WRITE`/`READ`/`LIKE` events on news articles only. Written via `UserActionsService.create()`.
+
+These were deliberately split into separate entities/enums/modules because login activity has nothing to do with news activity. When adding a new kind of activity, decide which of the two categories it belongs to (or whether it needs a third) rather than adding it to the wrong table.
+
+### Automatic action logging (no manual "create log" endpoint)
+
+`UserActionsService.create()` is never called directly from an HTTP request. `NewsService` calls it internally as a side effect of its own methods:
+
+- `NewsService.findOneAndRecordRead()` → logs `READ` (used by `GET /news/:id`)
+- `NewsService.create()` → logs `WRITE` (used by `POST /news`)
+- `LikesService.like()` → logs `LIKE` (used by `POST /news/:id/like`)
+
+`NewsService.findOne()` (plain lookup, no logging) is reused internally by `update()`/`remove()` so those don't accidentally create spurious `READ` log entries — don't log inside `findOne()` itself.
+
+`user-actions` module has no `POST` endpoint; its controller only exposes read endpoints (`GET /user-actions`, `/me`). `NewsModule` imports `UserActionsModule`, `LikesModule` and `CommentsModule` to get access to their services (for logging and for attaching `likeCount`/`commentCount`/`viewCount` to News responses); the reverse dependency does not exist — `LikesService`/`CommentsService` inject the `User`/`NewsArticle` repositories directly rather than depending on `NewsService`, specifically so `NewsModule` can safely import them without a cycle.
+
+### Ownership checks (News, Comments)
+
+News `update()`/`remove()` and Comments `remove()` follow the same pattern as `UsersService.update()`: the requesting user's id/role come from `@CurrentUser()`, never from the body/param, and `isOwner || isAdmin` is checked before mutating. Missing/invalid JWT → 401; valid JWT but neither owner nor admin → 403 (`ForbiddenException`).
+
+### Database
+
+- `TypeOrmModule.forRoot(...)` in `src/app.module.ts` has `autoLoadEntities: true`, so any entity registered via a module's `TypeOrmModule.forFeature([...])` is picked up automatically — entities don't need to be listed centrally.
+- `synchronize: true` — schema is auto-synced from entities on every boot. This is dev-only behavior; there is no migrations setup.
+- Password hashing: bcrypt, 10 rounds (`users.service.ts`). `User.password` has `select: false` on the entity, so any query that needs the hash (login) must explicitly `select: { password: true, ... }`.
+
+## Project Audit and Phase Workflow
+
+- `TASKS.md` is the source of truth for project progress.
+- Before implementing anything, compare the existing codebase with `TASKS.md`.
+- Classify every phase as:
+  - COMPLETE
+  - PARTIAL
+  - NOT STARTED
+- Do not rewrite or refactor working code unnecessarily.
+- Preserve the existing project architecture when it is correct.
+- Fix only incorrect or missing parts.
+
+## Learning and Implementation
+
+For every phase:
+
+1. First explain briefly what the phase is trying to accomplish.
+2. Review the existing implementation.
+3. If the phase is already complete, explain the important logic and verify it.
+4. If it is partial, identify exactly what is missing.
+5. If it is not started, explain the required concepts before implementation.
+6. Let the user implement as much as practical themselves when they are studying the topic.
+7. If the user asks for fast implementation, implement it in the simplest correct and beginner-friendly way.
+8. Review the user's code before directly rewriting it whenever practical.
+9. Do not move to the next phase until the user explicitly approves it.
+
+## Verification
+
+After relevant implementation:
+- run build
+- run lint
+- run relevant tests if available
+- suggest Postman and PostgreSQL/pgAdmin verification when appropriate
+- do not consider a phase complete only because it compiles
+
+## Git Workflow
+
+After a stable phase:
+- show the relevant `git diff`
+- suggest a concise commit message
+- do not commit or push until the user explicitly approves
+- after approval, commit and push before moving to the next major phase
+
+## Context Efficiency
+
+- Read only files relevant to the current phase after the initial audit.
+- Do not repeatedly rescan the whole repository.
+- Reuse files already inspected in the current session unless they changed.
+- Keep explanations concise for concepts the user already knows.
+- Explain new or weak concepts more deeply.

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Teknoloji Gündem</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link href="css/style.css" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="navbar"></div>
+
+    <div class="container">
+      <div class="home-intro">
+        <span class="home-intro__label">Türkiye'nin girişim ve teknoloji medyası</span>
+        <p class="masthead-tagline mb-0">
+          Yapay zeka, girişimler ve teknoloji yatırımlarından güncel gelişmeler.
+        </p>
+      </div>
+
+      <div id="marketTicker" class="market-ticker mb-5 d-none"></div>
+
+      <div id="errorBox" class="alert alert-danger d-none"></div>
+
+      <div id="guestPrompt" class="d-none pb-5 mb-5 border-bottom" style="max-width: 520px">
+        <h2 class="section-title mb-3">Haberlere erişmek için giriş yap</h2>
+        <p class="news-meta mb-3">
+          Teknoloji Gündem'in güncel içeriklerini okumak, beğenmek ve yorum yapmak için
+          ücretsiz hesabına giriş yapman gerekiyor.
+        </p>
+        <a class="btn btn-primary me-2" href="login.html">Giriş Yap</a>
+        <a class="btn btn-ghost" href="register.html">Hesap Oluştur</a>
+      </div>
+
+      <div id="homeContent" class="d-none">
+        <div id="leadStory"></div>
+
+        <div id="secondaryStories" class="row g-4"></div>
+
+        <div class="d-flex justify-content-between align-items-baseline mt-5 mb-4">
+          <h2 class="section-title">Son Haberler</h2>
+          <a href="news.html" class="news-meta">Tüm haberler →</a>
+        </div>
+        <div id="latestList"></div>
+      </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+      renderNavbar('home');
+
+      function articleExcerpt(news, length) {
+        return news.body.length > length ? `${news.body.slice(0, length)}…` : news.body;
+      }
+
+      function premiumMark(news) {
+        return news.isPremium ? '<span class="premium-badge ms-2">⚡ Premium</span>' : '';
+      }
+
+      function metaLine(news) {
+        return `
+          <span>${escapeHtml(news.author?.firstName ?? '?')} ${escapeHtml(news.author?.lastName ?? '')}</span>
+          <span>·</span>
+          <span>${formatDate(news.createdAt)}</span>
+        `;
+      }
+
+      function coverImage(news, className) {
+        return news.coverImageUrl
+          ? `<img src="${escapeHtml(news.coverImageUrl)}" alt="" class="${className}">`
+          : '';
+      }
+
+      // Hiyerarşi: lead (1 — en büyük) > secondary (2-4 — orta) > list (5+ — kompakt).
+      function renderLead(news) {
+        document.getElementById('leadStory').innerHTML = `
+          <article class="lead-story">
+            ${coverImage(news, 'lead-story__cover')}
+            <span class="category-badge d-block mb-2">${escapeHtml(news.category?.name ?? '-')}</span>
+            <h2 class="lead-story__title">
+              <a href="news-detail.html?id=${news.id}">${escapeHtml(news.title)}</a>
+              ${premiumMark(news)}
+            </h2>
+            <p class="lead-story__excerpt">${escapeHtml(articleExcerpt(news, 200))}</p>
+            <p class="news-meta">${metaLine(news)}</p>
+          </article>
+        `;
+      }
+
+      function secondaryItem(news) {
+        return `
+          <div class="col-md-4">
+            <a href="news-detail.html?id=${news.id}" class="secondary-story text-reset">
+              <span class="category-badge d-block mb-2">${escapeHtml(news.category?.name ?? '-')}</span>
+              <h3 class="secondary-story__title">${escapeHtml(news.title)}${premiumMark(news)}</h3>
+              <p class="news-meta">${metaLine(news)}</p>
+            </a>
+          </div>
+        `;
+      }
+
+      function listItem(news) {
+        return `
+          <a href="news-detail.html?id=${news.id}" class="list-story text-reset">
+            <span class="category-badge list-story__category">${escapeHtml(news.category?.name ?? '-')}</span>
+            <span class="list-story__title">${escapeHtml(news.title)}${premiumMark(news)}</span>
+            <span class="news-meta list-story__meta">${formatDate(news.createdAt)}</span>
+          </a>
+        `;
+      }
+
+      async function loadHome() {
+        try {
+          const result = await apiFetch('/news?limit=10&sort=newest');
+
+          if (result.data.length === 0) {
+            document.getElementById('leadStory').innerHTML =
+              '<div class="state-box"><span class="state-icon">📭</span>Henüz haber bulunmuyor.</div>';
+            return;
+          }
+
+          const [lead, ...rest] = result.data;
+          renderLead(lead);
+          document.getElementById('secondaryStories').innerHTML = rest
+            .slice(0, 3)
+            .map(secondaryItem)
+            .join('');
+          document.getElementById('latestList').innerHTML = rest
+            .slice(3, 9)
+            .map(listItem)
+            .join('');
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      }
+
+      // Anlık USD/EUR/Altın verisi — backend'de 5 dakikalık bir cache ile
+      // dış servisten çekiliyor, burada sadece gösteriliyor.
+      async function loadMarketTicker() {
+        try {
+          const rates = await apiFetch('/market-data');
+          const ticker = document.getElementById('marketTicker');
+
+          ticker.innerHTML = `
+            <span class="market-ticker__item">USD/TRY <strong>${rates.usdTry}</strong></span>
+            <span class="market-ticker__item">EUR/TRY <strong>${rates.eurTry}</strong></span>
+            <span class="market-ticker__item">Gram Altın <strong>${rates.goldGramTry} ₺</strong></span>
+            <span class="market-ticker__updated">Güncelleme: ${new Date(rates.updatedAt).toLocaleTimeString('tr-TR')}</span>
+          `;
+          ticker.classList.remove('d-none');
+        } catch {
+          // Piyasa verisi ikincil bir bileşen — yüklenemezse ana akışı bozmaz.
+        }
+      }
+
+      if (isLoggedIn()) {
+        document.getElementById('homeContent').classList.remove('d-none');
+        loadHome();
+        loadMarketTicker();
+      } else {
+        document.getElementById('guestPrompt').classList.remove('d-none');
+      }
+    </script>
+  </body>
+</html>

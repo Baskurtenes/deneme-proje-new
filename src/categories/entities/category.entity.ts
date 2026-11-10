@@ -10,7 +10,6 @@ export class Category {
   @Column({ unique: true })
   name!: string;
 
-  // Bu kategoriye ait haberler.
   @OneToMany(() => NewsArticle, (newsArticle) => newsArticle.category)
   news!: NewsArticle[];
 }

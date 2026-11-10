@@ -5,11 +5,10 @@ import { User } from './entities/users.entity';
 import { NewsArticle } from '../news/entities/news.entity';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
+import { UserActionsModule } from '../user-actions/user-actions.module';
 
 @Module({
-  // UsersService hem User hem NewsArticle repository'sini kullanıyor
-  // (okuma listesi ilişkisi için), ikisini de bu modüle tanıtıyoruz.
-  imports: [TypeOrmModule.forFeature([User, NewsArticle])],
+  imports: [TypeOrmModule.forFeature([User, NewsArticle]), UserActionsModule],
   controllers: [UsersController],
   providers: [UsersService],
 })

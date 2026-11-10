@@ -1,7 +1,5 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsArray, IsOptional, IsString } from 'class-validator';
 
-// PATCH /news/:id isteğinin body'sinin şekli. İkisi de opsiyonel,
-// sadece değiştirilmek istenen alan gönderilir.
 export class UpdateNewsDto {
   @IsOptional()
   @IsString()
@@ -10,4 +8,9 @@ export class UpdateNewsDto {
   @IsOptional()
   @IsString()
   body?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  tagNames?: string[];
 }

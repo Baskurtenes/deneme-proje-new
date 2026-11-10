@@ -1,45 +1,111 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 
-import { NewsService } from './news.service';
+import { NewsService, PaginatedNews, NewsWithCounts } from './news.service';
 import { CreateNewsDto } from './dto/create-news.dto';
 import { UpdateNewsDto } from './dto/update-news.dto';
+import { NewsArticle } from './entities/news.entity';
 import { CurrentUser } from '../authentication/decorators/current-user.decorator';
+import { UserRole } from '../users/enums/user-role.enum';
+import { coverImageMulterOptions } from './cover-image.multer-options';
 
-// Bu controller sadece HTTP isteklerini karşılayıp NewsService'e yönlendiriyor.
-// Action kaydı (READ/WRITE/APPLAUSE) gibi iş mantığı burada YOK, hepsi
-// news.service.ts'in içinde — controller sadece "hangi istek hangi metoda gider" kararını veriyor.
 @Controller('news')
 export class NewsController {
   constructor(private newsService: NewsService) {}
 
-  // Tüm haberleri getir.
   @Get()
-  findAll() {
-    return this.newsService.findAll();
+  findAll(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('sort') sort?: 'newest' | 'oldest',
+    @Query('categoryId') categoryId?: string,
+    @Query('authorId') authorId?: string,
+    @Query('search') search?: string,
+  ): Promise<PaginatedNews> {
+    return this.newsService.findAll({
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+      sort,
+      categoryId: categoryId ? Number(categoryId) : undefined,
+      authorId: authorId ? Number(authorId) : undefined,
+      search,
+    });
   }
 
-  // Id'si verilen haberi getir. userId, READ kaydının kime ait olduğunu
-  // belirlemek için service'e taşınıyor.
   @Get(':id')
-  findOne(@Param('id') id: number, @CurrentUser('userId') userId: number) {
-    return this.newsService.findOneAndRecordRead(Number(id), userId);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser('userId') userId: number,
+  ): Promise<NewsWithCounts> {
+    return this.newsService.findOneAndRecordRead(id, userId);
   }
 
-  // Yeni bir haber yarat. Yazar, JWT'den (@CurrentUser) alınır.
+  @Get(':id/related')
+  findRelated(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<NewsWithCounts[]> {
+    return this.newsService.findRelated(id);
+  }
+
   @Post()
-  create(@Body() body: CreateNewsDto, @CurrentUser('userId') authorId: number) {
+  create(
+    @Body() body: CreateNewsDto,
+    @CurrentUser('userId') authorId: number,
+  ): Promise<NewsArticle> {
     return this.newsService.create(body, authorId);
   }
 
-  // Bir haberi alkışla.
-  @Post(':id/applause')
-  applause(@Param('id') id: number, @CurrentUser('userId') userId: number) {
-    return this.newsService.applause(Number(id), userId);
+  @Patch(':id')
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: UpdateNewsDto,
+    @CurrentUser('userId') userId: number,
+    @CurrentUser('role') role: UserRole,
+  ): Promise<NewsArticle> {
+    return this.newsService.update(id, body, userId, role);
   }
 
-  // Haberin bilgilerinde değişiklik yapmak için.
-  @Patch(':id')
-  update(@Param('id') id: number, @Body() body: UpdateNewsDto) {
-    return this.newsService.update(id, body);
+  @HttpCode(204)
+  @Delete(':id')
+  remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser('userId') userId: number,
+    @CurrentUser('role') role: UserRole,
+  ): Promise<void> {
+    return this.newsService.remove(id, userId, role);
+  }
+
+  @Post(':id/cover-image')
+  @UseInterceptors(FileInterceptor('image', coverImageMulterOptions))
+  uploadCoverImage(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser('userId') userId: number,
+    @CurrentUser('role') role: UserRole,
+  ): Promise<NewsArticle> {
+    if (!file) {
+      throw new BadRequestException('Görsel dosyası gönderilmedi');
+    }
+
+    return this.newsService.setCoverImage(
+      id,
+      userId,
+      role,
+      `/uploads/news/${file.filename}`,
+    );
   }
 }

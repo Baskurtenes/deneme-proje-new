@@ -14,12 +14,8 @@ import { RolesGuard } from './guards/roles.guard';
 
 @Module({
   imports: [
-    // AuthenticationService, User ve AuthActivity repository'lerini
-    // kullanacağı için bu entity'leri modüle tanıtıyoruz.
     TypeOrmModule.forFeature([User, AuthActivity]),
 
-    // JWT üretme ve doğrulama altyapısı. secret, .env'de JWT_SECRET
-    // tanımlı değilse geliştirme için sabit bir değere düşer.
     JwtModule.register({
       secret: process.env.JWT_SECRET ?? 'dev-secret-key',
 
@@ -32,14 +28,13 @@ import { RolesGuard } from './guards/roles.guard';
   providers: [
     AuthenticationService,
 
-    // JwtAuthGuard'ı GLOBAL guard yapıyoruz — her istekte otomatik çalışır.
+    // APP_GUARD sayesinde her controller'a ayrı ayrı @UseGuards eklemiyoruz.
+    // Önce JWT kullanıcıyı doğrular, sonra RolesGuard gerekiyorsa rolü kontrol eder.
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
     },
 
-    // RolesGuard da global. Sıralama önemli: JwtAuthGuard önce çalışıp
-    // request.user'ı doldurmalı, RolesGuard ondan sonra o bilgiyi okumalı.
     {
       provide: APP_GUARD,
       useClass: RolesGuard,

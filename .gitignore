@@ -46,6 +46,9 @@ lerna-debug.log*
 .temp
 .tmp
 
+# Kullanıcıların yüklediği haber kapak görselleri (runtime'da oluşur)
+/public/uploads
+
 # Runtime data
 pids
 *.pid

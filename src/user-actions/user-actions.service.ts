@@ -5,7 +5,7 @@ import { Repository } from 'typeorm';
 import { UserAction } from './entities/user-action.entity';
 import { User } from '../users/entities/users.entity';
 import { NewsArticle } from '../news/entities/news.entity';
-import { CreateUserActionDto } from './dto/create-user-action.dto';
+import { ActionType } from './enums/action-type.enum';
 
 @Injectable()
 export class UserActionsService {
@@ -20,48 +20,60 @@ export class UserActionsService {
     private newsRepository: Repository<NewsArticle>,
   ) {}
 
-  // Yeni bir action kaydı oluşturur. userId, çağıran yerden (controller'da
-  // @CurrentUser'dan) gelir, client'tan asla direkt alınmaz. Bu metot
-  // news.service.ts tarafından, haber görüntülenince/yazılınca/
-  // alkışlanınca otomatik çağrılıyor — hiçbir HTTP endpoint'i doğrudan
-  // bunu çağırmıyor.
-  async create(userId: number, body: CreateUserActionDto) {
+  async create(
+    userId: number,
+    actionType: ActionType,
+    newsId: number,
+  ): Promise<UserAction> {
     const user = await this.userRepository.findOneBy({ id: userId });
 
     if (!user) {
       throw new NotFoundException('Kullanıcı bulunamadı');
     }
 
-    // Body'de gelen newsId, gerçekten var olan bir haber mi diye bakıyoruz.
-    const news = await this.newsRepository.findOneBy({ id: body.newsId });
+    const news = await this.newsRepository.findOneBy({ id: newsId });
 
     if (!news) {
       throw new NotFoundException('Haber bulunamadı');
     }
 
     const newAction = this.userActionRepository.create({
-      user: user,
-      actionType: body.actionType,
-      news: news,
+      user,
+      actionType,
+      news,
     });
 
     return this.userActionRepository.save(newAction);
   }
 
-  // Tüm action kayıtlarını getirir (Postman ile test/inceleme amaçlı).
-  findAll() {
+  findAll(): Promise<UserAction[]> {
     return this.userActionRepository.find({
       relations: { user: true, news: true },
     });
   }
 
-  // Bir kullanıcının yaptığı tüm action'ları listeler.
-  // Hem kendi action'larımı (/me) hem admin'in başkasının action'larını
-  // görmesi (/users/:userId/stats) için kullanılıyor.
-  findActionsOfUser(userId: number) {
+  findActionsOfUser(userId: number): Promise<UserAction[]> {
     return this.userActionRepository.find({
       where: { user: { id: userId } },
       relations: { news: true },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  countReadsForNews(newsId: number): Promise<number> {
+    return this.userActionRepository.count({
+      where: { news: { id: newsId }, actionType: ActionType.READ },
+    });
+  }
+
+  // Kullanıcının okuma geçmişi için: en yeni okunan en üstte olacak şekilde
+  // tüm READ kayıtlarını döner. Aynı haberi birden fazla kez okumuş olabilir
+  // (her GET /news/:id bir READ kaydı yaratır) — tekilleştirme UsersService
+  // tarafında yapılıyor.
+  findReadHistoryForUser(userId: number): Promise<UserAction[]> {
+    return this.userActionRepository.find({
+      where: { user: { id: userId }, actionType: ActionType.READ },
+      relations: { news: { category: true, author: true } },
       order: { createdAt: 'DESC' },
     });
   }

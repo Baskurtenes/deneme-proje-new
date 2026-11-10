@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Yönetim Paneli · Teknoloji Gündem</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link href="css/style.css" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="navbar"></div>
+
+    <div class="container" style="max-width: 1000px">
+      <div class="page-header">
+        <h2 class="page-title">Teknoloji Gündem Yönetim Paneli</h2>
+        <p class="page-subtitle">
+          Bu bölüm yalnızca yönetici hesapları tarafından görüntülenebilir ve kullanılabilir.
+        </p>
+      </div>
+
+      <div id="errorBox" class="alert alert-danger d-none"></div>
+      <div id="successBox" class="alert alert-success d-none"></div>
+
+      <h2 class="section-title mb-4">Genel İstatistikler</h2>
+      <div class="row g-3 mb-5" id="statsCards"></div>
+
+      <h2 class="section-title mb-4">En Çok Beğenilenler</h2>
+      <div class="mb-5" id="topLikedList"></div>
+
+      <div class="row g-4 mb-5">
+        <div class="col-md-6">
+          <h2 class="section-title mb-4">Kategoriler</h2>
+          <form id="categoryForm" class="mb-3 d-flex gap-2">
+            <input class="form-control" name="name" placeholder="Kategori adı" required />
+            <button class="btn btn-primary flex-shrink-0" type="submit">Oluştur</button>
+          </form>
+          <ul class="list-group" id="categoryList"></ul>
+        </div>
+
+        <div class="col-md-6">
+          <h2 class="section-title mb-4">Yeni Premium Planı</h2>
+          <div class="card">
+            <div class="card-body">
+              <form id="planForm">
+                <div class="mb-2">
+                  <input class="form-control" name="name" placeholder="Plan adı" required />
+                </div>
+                <div class="mb-2">
+                  <input class="form-control" type="number" step="0.01" name="price" placeholder="Fiyat" required />
+                </div>
+                <div class="mb-2">
+                  <input class="form-control" type="number" name="durationInDays" placeholder="Gün" required />
+                </div>
+                <button class="btn btn-primary w-100" type="submit">Oluştur</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="section-title mb-4">Haber Gönder (Demo E-posta)</h2>
+      <p class="form-text-hint mb-3">
+        Gerçek bir e-posta gönderilmez, sunucu loglarına yazılır — demo amaçlıdır.
+      </p>
+      <div class="card mb-5">
+        <div class="card-body p-4">
+          <form id="mailForm">
+            <div class="mb-3">
+              <label class="form-label">Haber</label>
+              <select class="form-select" name="newsId" id="mailNewsSelect" required></select>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" id="mailAllUsers" checked />
+              <label class="form-check-label" for="mailAllUsers">Tüm kullanıcılara gönder</label>
+            </div>
+            <div id="mailUserCheckboxes" class="d-none mb-3"></div>
+            <button class="btn btn-primary" type="submit">Gönder (Demo)</button>
+          </form>
+        </div>
+      </div>
+
+      <h2 class="section-title mb-4">Kullanıcılar</h2>
+      <div class="table-responsive">
+        <table class="table bg-white">
+          <thead>
+            <tr>
+              <th>Id</th>
+              <th>Ad Soyad</th>
+              <th>Email</th>
+              <th>Rol</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+      requireLogin();
+      renderNavbar('admin');
+
+      function statCard(label, value) {
+        return `
+          <div class="col-md-3 col-6">
+            <div class="stat-card">
+              <div class="stat-card__value">${value}</div>
+              <div class="stat-card__label">${label}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      async function loadStats() {
+        try {
+          const stats = await apiFetch('/admin/stats');
+
+          document.getElementById('statsCards').innerHTML = [
+            statCard('Toplam Kullanıcı', stats.totalUsers),
+            statCard('Toplam Haber', stats.totalNews),
+            statCard('Toplam Yorum', stats.totalComments),
+            statCard('Toplam Beğeni', stats.totalLikes),
+          ].join('');
+
+          document.getElementById('topLikedList').innerHTML =
+            stats.topLikedNews.length === 0
+              ? '<div class="state-box py-3"><span class="state-icon">👍</span>Henüz hiç beğeni yok.</div>'
+              : stats.topLikedNews
+                  .map(
+                    (row, index) => `
+                      <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                        <span><strong class="text-muted me-2">#${index + 1}</strong>${escapeHtml(row.title)}</span>
+                        <span class="stat-pill">👍 ${row.likeCount}</span>
+                      </div>
+                    `,
+                  )
+                  .join('');
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      }
+
+      async function loadCategories() {
+        try {
+          const categories = await apiFetch('/categories');
+
+          document.getElementById('categoryList').innerHTML =
+            categories.length === 0
+              ? '<li class="list-group-item state-box py-3 border-0"><span class="state-icon">🏷️</span>Henüz kategori yok.</li>'
+              : categories
+                  .map(
+                    (category) => `
+                      <li class="list-group-item d-flex justify-content-between align-items-center">
+                        ${escapeHtml(category.name)}
+                        <button class="btn btn-sm btn-ghost" data-category-id="${category.id}">Sil</button>
+                      </li>
+                    `,
+                  )
+                  .join('');
+
+          document.querySelectorAll('button[data-category-id]').forEach((button) => {
+            button.addEventListener('click', () => deleteCategory(button.dataset.categoryId));
+          });
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      }
+
+      async function deleteCategory(categoryId) {
+        if (!confirm('Bu kategoriyi silmek istediğine emin misin?')) {
+          return;
+        }
+
+        try {
+          await apiFetch(`/categories/${categoryId}`, { method: 'DELETE' });
+          loadCategories();
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      }
+
+      document.getElementById('categoryForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        hideError('errorBox');
+
+        const formData = new FormData(event.target);
+
+        try {
+          await apiFetch('/categories', {
+            method: 'POST',
+            body: JSON.stringify({ name: formData.get('name') }),
+          });
+          document.getElementById('successBox').textContent = 'Kategori oluşturuldu.';
+          document.getElementById('successBox').classList.remove('d-none');
+          event.target.reset();
+          loadCategories();
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      });
+
+      document.getElementById('planForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        hideError('errorBox');
+
+        const formData = new FormData(event.target);
+
+        try {
+          await apiFetch('/subscriptions/plans', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: formData.get('name'),
+              price: Number(formData.get('price')),
+              durationInDays: Number(formData.get('durationInDays')),
+            }),
+          });
+          document.getElementById('successBox').textContent = 'Plan oluşturuldu.';
+          document.getElementById('successBox').classList.remove('d-none');
+          event.target.reset();
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      });
+
+      function roleLabel(role) {
+        return role === 'admin' ? 'Yönetici' : 'Kullanıcı';
+      }
+
+      let allUsers = [];
+
+      async function loadMailForm() {
+        try {
+          const [newsResult, users] = await Promise.all([
+            apiFetch('/news?limit=50&sort=newest'),
+            apiFetch('/users'),
+          ]);
+
+          allUsers = users;
+
+          document.getElementById('mailNewsSelect').innerHTML = newsResult.data
+            .map((news) => `<option value="${news.id}">${escapeHtml(news.title)}</option>`)
+            .join('');
+
+          document.getElementById('mailUserCheckboxes').innerHTML = users
+            .map(
+              (user) => `
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" value="${user.id}" id="mailUser${user.id}" />
+                  <label class="form-check-label" for="mailUser${user.id}">
+                    ${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)} (${escapeHtml(user.email)})
+                  </label>
+                </div>
+              `,
+            )
+            .join('');
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      }
+
+      document.getElementById('mailAllUsers').addEventListener('change', (event) => {
+        document.getElementById('mailUserCheckboxes').classList.toggle('d-none', event.target.checked);
+      });
+
+      document.getElementById('mailForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        hideError('errorBox');
+
+        const newsId = Number(document.getElementById('mailNewsSelect').value);
+        const sendToAll = document.getElementById('mailAllUsers').checked;
+
+        const userIds = sendToAll
+          ? undefined
+          : allUsers
+              .map((user) => user.id)
+              .filter((id) => document.getElementById(`mailUser${id}`)?.checked);
+
+        try {
+          const result = await apiFetch('/admin/mail', {
+            method: 'POST',
+            body: JSON.stringify({ newsId, userIds }),
+          });
+          document.getElementById('successBox').textContent =
+            `${result.sentCount} kullanıcıya gönderildi (demo).`;
+          document.getElementById('successBox').classList.remove('d-none');
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      });
+
+      async function loadUsers() {
+        try {
+          const users = await apiFetch('/users');
+
+          document.getElementById('usersTableBody').innerHTML = users
+            .map(
+              (user) => `
+                <tr>
+                  <td>${user.id}</td>
+                  <td>${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)}</td>
+                  <td>${escapeHtml(user.email)}</td>
+                  <td>
+                    <span class="badge ${user.role === 'admin' ? 'role-badge-admin' : 'role-badge-user'}">
+                      ${roleLabel(user.role)}
+                    </span>
+                  </td>
+                </tr>
+              `,
+            )
+            .join('');
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      }
+
+      loadStats();
+      loadCategories();
+      loadUsers();
+      loadMailForm();
+    </script>
+  </body>
+</html>

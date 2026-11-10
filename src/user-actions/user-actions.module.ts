@@ -11,8 +11,6 @@ import { UserActionsController } from './user-actions.controller';
   imports: [TypeOrmModule.forFeature([UserAction, User, NewsArticle])],
   providers: [UserActionsService],
   controllers: [UserActionsController],
-  // NewsModule, "haber görüntülendi/yazıldı/alkışlandı" kaydı atabilmek
-  // için bu servisi kullanacak.
   exports: [UserActionsService],
 })
 export class UserActionsModule {}
