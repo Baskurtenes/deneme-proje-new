@@ -47,15 +47,15 @@ const CATEGORY_COVER_IMAGES: Record<string, string> = {
   'Yapay Zeka':
     'https://images.unsplash.com/photo-1786539861492-68d0d195ba3c?w=1200&q=80&auto=format&fit=crop',
   Girişimler:
-    'https://images.unsplash.com/photo-1646066490199-a395f7194f9e?w=1200&q=80&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1681164315393-8d2850f570fa?w=1200&q=80&auto=format&fit=crop',
   'Yatırım & Exit':
-    'https://images.unsplash.com/photo-1771736006753-d911e5115a56?w=1200&q=80&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1768055104929-cf2317674a80?w=1200&q=80&auto=format&fit=crop',
   'Siber Güvenlik':
     'https://images.unsplash.com/photo-1760199789455-49098afd02f0?w=1200&q=80&auto=format&fit=crop',
   'Ürün & İnovasyon':
     'https://images.unsplash.com/photo-1587355760421-b9de3226a046?w=1200&q=80&auto=format&fit=crop',
   'Teknoloji Politikası':
-    'https://images.unsplash.com/photo-1719947688696-31ffb21b5d5e?w=1200&q=80&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1524234107056-1c1f48f64ab8?w=1200&q=80&auto=format&fit=crop',
 };
 
 interface DemoUserSeed {
