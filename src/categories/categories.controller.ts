@@ -17,12 +17,14 @@ import { Category } from './entities/category.entity';
 import { NewsArticle } from '../news/entities/news.entity';
 
 import { Roles } from '../authentication/decorators/roles.decorator';
+import { Public } from '../authentication/decorators/public.decorator';
 import { UserRole } from '../users/enums/user-role.enum';
 
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
 
+  @Public()
   @Get()
   findAll(): Promise<Category[]> {
     return this.categoriesService.findAll();

@@ -18,8 +18,10 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { NewsService, PaginatedNews, NewsWithCounts } from './news.service';
 import { CreateNewsDto } from './dto/create-news.dto';
 import { UpdateNewsDto } from './dto/update-news.dto';
+import { SetCoverImageUrlDto } from './dto/set-cover-image-url.dto';
 import { NewsArticle } from './entities/news.entity';
 import { CurrentUser } from '../authentication/decorators/current-user.decorator';
+import { Public } from '../authentication/decorators/public.decorator';
 import { UserRole } from '../users/enums/user-role.enum';
 import { coverImageMulterOptions } from './cover-image.multer-options';
 
@@ -27,6 +29,7 @@ import { coverImageMulterOptions } from './cover-image.multer-options';
 export class NewsController {
   constructor(private newsService: NewsService) {}
 
+  @Public()
   @Get()
   findAll(
     @Query('page') page?: string,
@@ -46,14 +49,16 @@ export class NewsController {
     });
   }
 
+  @Public()
   @Get(':id')
   findOne(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser('userId') userId: number,
+    @CurrentUser('userId') userId: number | undefined,
   ): Promise<NewsWithCounts> {
     return this.newsService.findOneAndRecordRead(id, userId);
   }
 
+  @Public()
   @Get(':id/related')
   findRelated(
     @Param('id', ParseIntPipe) id: number,
@@ -107,5 +112,27 @@ export class NewsController {
       role,
       `/uploads/news/${file.filename}`,
     );
+  }
+
+  // Dosya yüklemenin alternatifi: kullanıcı internette bulduğu bir görselin
+  // linkini yapıştırır, biz hiçbir dosya depolamadan direkt bu linki kaydederiz.
+  @Patch(':id/cover-image-url')
+  setCoverImageUrl(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: SetCoverImageUrlDto,
+    @CurrentUser('userId') userId: number,
+    @CurrentUser('role') role: UserRole,
+  ): Promise<NewsArticle> {
+    return this.newsService.setCoverImage(id, userId, role, body.url);
+  }
+
+  @HttpCode(204)
+  @Delete(':id/cover-image')
+  async removeCoverImage(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser('userId') userId: number,
+    @CurrentUser('role') role: UserRole,
+  ): Promise<void> {
+    await this.newsService.removeCoverImage(id, userId, role);
   }
 }

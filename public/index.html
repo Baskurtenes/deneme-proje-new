@@ -29,17 +29,7 @@
 
       <div id="errorBox" class="alert alert-danger d-none"></div>
 
-      <div id="guestPrompt" class="d-none pb-5 mb-5 border-bottom" style="max-width: 520px">
-        <h2 class="section-title mb-3">Haberlere erişmek için giriş yap</h2>
-        <p class="news-meta mb-3">
-          Teknoloji Gündem'in güncel içeriklerini okumak, beğenmek ve yorum yapmak için
-          ücretsiz hesabına giriş yapman gerekiyor.
-        </p>
-        <a class="btn btn-primary me-2" href="login.html">Giriş Yap</a>
-        <a class="btn btn-ghost" href="register.html">Hesap Oluştur</a>
-      </div>
-
-      <div id="homeContent" class="d-none">
+      <div id="homeContent">
         <div id="leadStory"></div>
 
         <div id="secondaryStories" class="row g-4"></div>
@@ -49,6 +39,16 @@
           <a href="news.html" class="news-meta">Tüm haberler →</a>
         </div>
         <div id="latestList"></div>
+      </div>
+
+      <div id="guestPrompt" class="d-none pb-5 mt-5 pt-4 mb-4 border-top" style="max-width: 520px">
+        <h2 class="section-title mb-3">Beğenmek ve yorum yapmak için giriş yap</h2>
+        <p class="news-meta mb-3">
+          Haberleri herkes okuyabilir. Beğenmek, yorum yapmak ve haber yazmak için
+          ücretsiz hesabına giriş yapman gerekiyor.
+        </p>
+        <a class="btn btn-primary me-2" href="login.html">Giriş Yap</a>
+        <a class="btn btn-ghost" href="register.html">Hesap Oluştur</a>
       </div>
     </div>
 
@@ -160,11 +160,13 @@
         }
       }
 
-      if (isLoggedIn()) {
-        document.getElementById('homeContent').classList.remove('d-none');
-        loadHome();
-        loadMarketTicker();
-      } else {
+      // Haberler artık herkese açık — misafirler de ana sayfayı görür.
+      // Sadece beğeni/yorum/haber oluşturma gibi işlemler giriş gerektirir,
+      // bu yüzden guestPrompt sadece o kısayolları hatırlatan küçük bir not.
+      loadHome();
+      loadMarketTicker();
+
+      if (!isLoggedIn()) {
         document.getElementById('guestPrompt').classList.remove('d-none');
       }
     </script>

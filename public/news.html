@@ -23,7 +23,7 @@
           <h2 class="page-title">Haberler</h2>
           <p class="page-subtitle">En güncel haberleri keşfet, ara ve filtrele.</p>
         </div>
-        <a class="btn btn-primary" href="news-create.html">Haber Oluştur</a>
+        <a class="btn btn-primary d-none" href="news-create.html" id="createNewsBtn">Haber Oluştur</a>
       </div>
 
       <div class="filter-bar mb-5 pb-4">
@@ -61,8 +61,10 @@
 
     <script src="js/api.js"></script>
     <script>
-      requireLogin();
+      // Misafirler de haberleri okuyabilir — sadece giriş yapmış kullanıcılar
+      // "Haber Oluştur" butonunu görür.
       renderNavbar('news');
+      document.getElementById('createNewsBtn').classList.toggle('d-none', !isLoggedIn());
 
       const urlCategoryId = new URLSearchParams(window.location.search).get('categoryId') ?? '';
       const state = { page: 1, limit: 6, sort: 'newest', categoryId: urlCategoryId, search: '' };

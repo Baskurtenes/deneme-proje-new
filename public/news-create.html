@@ -49,6 +49,19 @@
               <input class="form-control" name="tagNames" placeholder="örn. Yapay Zeka, Girişim, Seri A" />
               <div class="form-text-hint mt-1">Virgülle ayırarak birden fazla etiket ekleyebilirsin.</div>
             </div>
+            <div class="mb-4">
+              <label class="form-label">Kapak Görseli (opsiyonel)</label>
+              <img id="coverImagePreview" class="article-cover d-none mb-2" alt="" />
+              <input class="form-control mb-2" type="file" name="coverImage" id="coverImageInput" accept="image/jpeg,image/png,image/webp" />
+              <div class="form-text-hint text-center mb-2">— veya —</div>
+              <input class="form-control" type="url" name="coverImageUrl" id="coverImageUrlInput" placeholder="https://... (internette bulduğun bir görselin linki)" />
+              <div class="form-text-hint mt-1">
+                Bilgisayarından bir dosya yükleyebilir (JPEG, PNG, WEBP — en fazla 5 MB) ya da
+                internette bulduğun bir görselin linkini yapıştırabilirsin. İkisi de opsiyonel;
+                ikisi birden girilirse yüklenen dosya kullanılır.
+              </div>
+              <button class="btn btn-sm btn-ghost mt-2 d-none" type="button" id="removeCoverBtn">Kapak Görselini Kaldır</button>
+            </div>
             <button class="btn btn-primary" type="submit" id="submitBtn">Yayınla</button>
           </form>
         </div>
@@ -91,10 +104,68 @@
           document.querySelector('[name="tagNames"]').value = news.tags
             .map((tag) => tag.name)
             .join(', ');
+
+          if (news.coverImageUrl) {
+            const preview = document.getElementById('coverImagePreview');
+            preview.src = news.coverImageUrl;
+            preview.classList.remove('d-none');
+            document.getElementById('removeCoverBtn').classList.remove('d-none');
+          }
         } catch (error) {
           showError('errorBox', error);
         }
       }
+
+      // apiFetch her zaman JSON Content-Type kullanıyor; dosya yüklemesi için
+      // multipart/form-data gerektiğinden burada doğrudan fetch() kullanılıyor
+      // (Content-Type header'ı bilinçli olarak eklenmiyor — tarayıcı, form
+      // sınırını (boundary) kendisi ekleyerek doğru header'ı otomatik kurar).
+      // Dosya seçildiyse onu yükler, aksi halde link alanına bir şey
+      // yapıştırıldıysa o linki doğrudan kapak görseli olarak kaydeder.
+      async function applyCoverImageIfProvided(targetNewsId) {
+        const file = document.getElementById('coverImageInput').files[0];
+        const url = document.getElementById('coverImageUrlInput').value.trim();
+
+        if (file) {
+          const imageFormData = new FormData();
+          imageFormData.append('image', file);
+
+          const response = await fetch(`/news/${targetNewsId}/cover-image`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${getToken()}` },
+            body: imageFormData,
+          });
+
+          if (!response.ok) {
+            const body = await response.json();
+            throw new Error(body.message || 'Kapak görseli yüklenemedi');
+          }
+          return;
+        }
+
+        if (url) {
+          await apiFetch(`/news/${targetNewsId}/cover-image-url`, {
+            method: 'PATCH',
+            body: JSON.stringify({ url }),
+          });
+        }
+      }
+
+      document.getElementById('removeCoverBtn').addEventListener('click', async () => {
+        if (!confirm('Kapak görselini kaldırmak istediğine emin misin?')) {
+          return;
+        }
+
+        try {
+          await apiFetch(`/news/${newsId}/cover-image`, { method: 'DELETE' });
+          document.getElementById('coverImagePreview').classList.add('d-none');
+          document.getElementById('removeCoverBtn').classList.add('d-none');
+          document.getElementById('coverImageInput').value = '';
+          document.getElementById('coverImageUrlInput').value = '';
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      });
 
       // "Yapay Zeka, Girişim" gibi virgülle ayrılmış bir metni temiz bir
       // etiket adı dizisine çevirir (boşlukları atar, boş girişleri eler).
@@ -122,6 +193,7 @@
                 tagNames,
               }),
             });
+            await applyCoverImageIfProvided(newsId);
             window.location.href = `news-detail.html?id=${newsId}`;
             return;
           }
@@ -136,6 +208,7 @@
               tagNames,
             }),
           });
+          await applyCoverImageIfProvided(news.id);
           window.location.href = `news-detail.html?id=${news.id}`;
         } catch (error) {
           showError('errorBox', error);

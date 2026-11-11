@@ -11,8 +11,11 @@ import {
   In,
   Repository,
 } from 'typeorm';
+import { unlink } from 'fs/promises';
+import { basename, join } from 'path';
 
 import { NewsArticle } from './entities/news.entity';
+import { COVER_IMAGE_UPLOAD_DIR } from './cover-image.multer-options';
 import { User } from '../users/entities/users.entity';
 import { Category } from '../categories/entities/category.entity';
 import { CreateNewsDto } from './dto/create-news.dto';
@@ -148,13 +151,14 @@ export class NewsService {
 
   async findOneAndRecordRead(
     id: number,
-    userId: number,
+    userId: number | undefined,
   ): Promise<NewsWithCounts> {
     const news = await this.findOne(id);
 
     if (news.isPremium) {
       const hasAccess =
-        await this.subscriptionsService.hasActivePremiumAccess(userId);
+        userId !== undefined &&
+        (await this.subscriptionsService.hasActivePremiumAccess(userId));
 
       if (!hasAccess) {
         throw new ForbiddenException(
@@ -163,7 +167,11 @@ export class NewsService {
       }
     }
 
-    await this.userActionsService.create(userId, ActionType.READ, news.id);
+    // Misafir (giriş yapmamış) ziyaretçiler için okunma kaydı tutulmuyor —
+    // UserAction bir kullanıcıya bağlı olmak zorunda.
+    if (userId !== undefined) {
+      await this.userActionsService.create(userId, ActionType.READ, news.id);
+    }
 
     return this.attachCounts(news);
   }
@@ -304,9 +312,49 @@ export class NewsService {
       'güncelleyemezsiniz',
     );
 
+    await this.deleteCoverImageFile(news.coverImageUrl);
     news.coverImageUrl = coverImageUrl;
 
     return this.newsRepository.save(news);
+  }
+
+  async removeCoverImage(
+    id: number,
+    requestingUserId: number,
+    requestingUserRole: UserRole,
+  ): Promise<NewsArticle> {
+    const news = await this.findOne(id);
+
+    this.assertCanModify(
+      news,
+      requestingUserId,
+      requestingUserRole,
+      'güncelleyemezsiniz',
+    );
+
+    await this.deleteCoverImageFile(news.coverImageUrl);
+    news.coverImageUrl = null;
+
+    return this.newsRepository.save(news);
+  }
+
+  // Eski kapak görseli değiştirilirken/kaldırılırken diskteki dosyayı da
+  // siler. Dosya zaten yoksa (ör. Render'ın geçici diskinde yeniden başlatma
+  // sonrası) sessizce yok sayılır — bu kritik bir hata değil. coverImageUrl
+  // harici bir link ise (kullanıcı Google'dan bir görsel linki yapıştırdıysa)
+  // bizim diskimizde silinecek bir dosya yok, o yüzden hiç denemiyoruz.
+  private async deleteCoverImageFile(
+    coverImageUrl: string | null | undefined,
+  ): Promise<void> {
+    if (!coverImageUrl?.startsWith('/uploads/news/')) {
+      return;
+    }
+
+    try {
+      await unlink(join(COVER_IMAGE_UPLOAD_DIR, basename(coverImageUrl)));
+    } catch {
+      // dosya zaten yoksa veya silinemiyorsa akışı bozma
+    }
   }
 
   // update()/remove()/setCoverImage() üçü de aynı "sahip veya ADMIN" kuralını

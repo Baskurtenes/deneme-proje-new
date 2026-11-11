@@ -5,7 +5,13 @@ import { existsSync, mkdirSync } from 'fs';
 import { diskStorage } from 'multer';
 import { extname, join } from 'path';
 
-const UPLOAD_DIR = join(process.cwd(), 'public', 'uploads', 'news');
+export const COVER_IMAGE_UPLOAD_DIR = join(
+  process.cwd(),
+  'public',
+  'uploads',
+  'news',
+);
+const UPLOAD_DIR = COVER_IMAGE_UPLOAD_DIR;
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 

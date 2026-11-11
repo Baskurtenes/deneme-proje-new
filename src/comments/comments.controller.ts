@@ -13,6 +13,7 @@ import { CommentsService } from './comments.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { Comment } from './entities/comment.entity';
 import { CurrentUser } from '../authentication/decorators/current-user.decorator';
+import { Public } from '../authentication/decorators/public.decorator';
 import { UserRole } from '../users/enums/user-role.enum';
 
 @Controller()
@@ -28,6 +29,7 @@ export class CommentsController {
     return this.commentsService.create(newsId, userId, body);
   }
 
+  @Public()
   @Get('news/:newsId/comments')
   findForNews(
     @Param('newsId', ParseIntPipe) newsId: number,

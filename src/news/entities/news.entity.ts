@@ -38,8 +38,8 @@ export class NewsArticle {
   // public/uploads/news/ altında saklanan dosyanın göreli yolu (örn.
   // "/uploads/news/xyz.jpg"). ServeStaticModule zaten public/ kökünü
   // sunduğu için ayrı bir dosya-servis mekanizması gerekmiyor.
-  @Column({ nullable: true })
-  coverImageUrl?: string;
+  @Column({ nullable: true, type: 'varchar' })
+  coverImageUrl?: string | null;
 
   // Owning side — join table burada tanımlanıyor, Tag tarafı sadece okuyor.
   @ManyToMany(() => Tag, (tag) => tag.news)

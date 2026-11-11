@@ -159,7 +159,8 @@ function renderNavbar(activePage) {
           <div class="app-nav__account">
             ${
               user
-                ? `<span class="app-nav__avatar">${escapeHtml(initials(user.email))}</span>
+                ? `<a class="btn btn-sm btn-primary" href="news-create.html">+ Haber Oluştur</a>
+                   <span class="app-nav__avatar">${escapeHtml(initials(user.email))}</span>
                    <span class="app-nav__email d-none d-sm-inline">${escapeHtml(user.email)}</span>
                    <button class="btn btn-sm btn-ghost" id="logoutBtn">Çıkış</button>`
                 : `<a class="btn btn-sm btn-primary" href="login.html">Giriş Yap</a>`
@@ -190,30 +191,27 @@ function renderNavbar(activePage) {
 
   document.getElementById('logoutBtn')?.addEventListener('click', logout);
 
-  // Kategori şeridi gerçek /categories verisiyle dolduruluyor — sadece
-  // giriş yapmış kullanıcılar için (diğer tüm endpoint'ler gibi bu da
-  // authentication gerektiriyor).
-  if (user) {
-    apiFetch('/categories')
-      .then((categories) => {
-        const nav = document.getElementById('navSections');
-        if (!nav) {
-          return;
-        }
-        const activeCategoryId = new URLSearchParams(window.location.search).get('categoryId');
-        nav.innerHTML +=
-          categories
-            .map((category) => {
-              const isActiveCategory = activeCategoryId === String(category.id);
-              return `<a class="app-nav__link ${isActiveCategory ? 'is-active' : ''}" href="news.html?categoryId=${category.id}">${escapeHtml(category.name)}</a>`;
-            })
-            .join('');
-      })
-      .catch(() => {
-        // Kategori şeridi ikincil bir gezinme yardımcısı — yüklenemezse
-        // masthead zaten çalışır durumda, akışı bozmaz.
-      });
-  }
+  // Kategori şeridi gerçek /categories verisiyle dolduruluyor — bu endpoint
+  // herkese açık, misafir ziyaretçiler de kategori gezinmesini görür.
+  apiFetch('/categories')
+    .then((categories) => {
+      const nav = document.getElementById('navSections');
+      if (!nav) {
+        return;
+      }
+      const activeCategoryId = new URLSearchParams(window.location.search).get('categoryId');
+      nav.innerHTML +=
+        categories
+          .map((category) => {
+            const isActiveCategory = activeCategoryId === String(category.id);
+            return `<a class="app-nav__link ${isActiveCategory ? 'is-active' : ''}" href="news.html?categoryId=${category.id}">${escapeHtml(category.name)}</a>`;
+          })
+          .join('');
+    })
+    .catch(() => {
+      // Kategori şeridi ikincil bir gezinme yardımcısı — yüklenemezse
+      // masthead zaten çalışır durumda, akışı bozmaz.
+    });
 }
 
 function showError(elementId, error) {

@@ -48,6 +48,12 @@
               accept="image/jpeg,image/png,image/webp"
               class="d-none"
             />
+            <button class="btn btn-sm btn-ghost mt-2 mb-0" type="button" id="coverImageUrlBtn">
+              Link ile Ekle
+            </button>
+            <button class="btn btn-sm btn-ghost mt-2 mb-0 d-none" id="removeCoverBtn">
+              Kapak Görselini Kaldır
+            </button>
           </div>
         </div>
         <p class="news-meta mb-2" id="meta"></p>
@@ -58,11 +64,15 @@
         </div>
 
         <div class="d-flex align-items-center flex-wrap gap-4 pt-4 mt-5 border-top">
-          <div class="d-flex align-items-center gap-2">
+          <div id="likeActions" class="d-flex align-items-center gap-2 d-none">
             <button class="btn btn-outline-primary like-btn" id="likeBtn">👍 Beğen</button>
             <button class="btn btn-primary like-btn is-liked d-none" id="unlikeBtn">👍 Beğenildi</button>
             <span class="news-meta">(<span id="likeCount">0</span> beğeni)</span>
             <span id="likeResult" class="text-success small"></span>
+          </div>
+          <div id="likeGuestPrompt" class="news-meta d-none">
+            (<span id="likeCountGuest">0</span> beğeni) ·
+            <a href="login.html">Beğenmek için giriş yap</a>
           </div>
 
           <a href="#commentsSection" class="news-meta ms-auto">💬 <span id="commentCount">0</span> yorum</a>
@@ -77,7 +87,7 @@
       <div id="commentsSection" class="d-none mt-5 pt-4 border-top">
         <h2 class="section-title mb-4">Yorumlar</h2>
 
-        <form id="commentForm" class="mb-4">
+        <form id="commentForm" class="mb-4 d-none">
           <textarea
             class="form-control mb-2"
             id="commentContent"
@@ -87,6 +97,9 @@
           ></textarea>
           <button class="btn btn-primary btn-sm" type="submit">Yorum Yap</button>
         </form>
+        <p id="commentGuestPrompt" class="news-meta d-none">
+          <a href="login.html">Yorum yapmak için giriş yap</a>
+        </p>
 
         <div id="commentsList"></div>
       </div>
@@ -94,12 +107,18 @@
 
     <script src="js/api.js"></script>
     <script>
-      requireLogin();
+      // Misafirler de haberi okuyabilir; beğenme ve yorum yazma sadece giriş
+      // yapmış kullanıcılara açık (aşağıda ilgili alanlar toggle ediliyor).
       renderNavbar('news');
 
       const newsId = new URLSearchParams(window.location.search).get('id');
       const currentUser = getCurrentUser();
       let liked = false;
+
+      document.getElementById('likeActions').classList.toggle('d-none', !isLoggedIn());
+      document.getElementById('likeGuestPrompt').classList.toggle('d-none', isLoggedIn());
+      document.getElementById('commentForm').classList.toggle('d-none', !isLoggedIn());
+      document.getElementById('commentGuestPrompt').classList.toggle('d-none', isLoggedIn());
 
       async function loadNews() {
         try {
@@ -130,6 +149,7 @@
             .join(' ');
           document.getElementById('body').textContent = news.body;
           document.getElementById('likeCount').textContent = news.likeCount;
+          document.getElementById('likeCountGuest').textContent = news.likeCount;
           document.getElementById('commentCount').textContent = news.commentCount;
           document.getElementById('content').classList.remove('d-none');
 
@@ -139,6 +159,7 @@
           if (isOwner || isAdmin) {
             document.getElementById('ownerActions').classList.remove('d-none');
             document.getElementById('editBtn').href = `news-create.html?id=${news.id}`;
+            document.getElementById('removeCoverBtn').classList.toggle('d-none', !news.coverImageUrl);
           }
 
           loadComments();
@@ -218,6 +239,39 @@
             throw new Error(body.message || 'Görsel yüklenemedi');
           }
 
+          loadNews();
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      });
+
+      document.getElementById('removeCoverBtn').addEventListener('click', async () => {
+        if (!confirm('Kapak görselini kaldırmak istediğine emin misin?')) {
+          return;
+        }
+
+        try {
+          await apiFetch(`/news/${newsId}/cover-image`, { method: 'DELETE' });
+          loadNews();
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      });
+
+      // Dosya yükleme yerine, internette bulunan bir görselin linkini
+      // yapıştırarak kapak görseli olarak kaydetme (hiçbir dosya depolanmaz).
+      document.getElementById('coverImageUrlBtn').addEventListener('click', async () => {
+        const url = prompt('Görselin linkini yapıştır:');
+
+        if (!url) {
+          return;
+        }
+
+        try {
+          await apiFetch(`/news/${newsId}/cover-image-url`, {
+            method: 'PATCH',
+            body: JSON.stringify({ url }),
+          });
           loadNews();
         } catch (error) {
           showError('errorBox', error);
