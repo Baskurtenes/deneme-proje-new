@@ -29,6 +29,15 @@ export class User {
   })
   password!: string;
 
+  // Şifremi unuttum akışı için: token'ın kendisi değil, hash'i saklanır
+  // (veritabanı sızarsa token'lar da ele geçmesin diye) ve 30 dakika sonra
+  // geçersiz olur. select: false — normal sorgularda dönmesin.
+  @Column({ type: 'varchar', nullable: true, select: false })
+  passwordResetToken?: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  passwordResetExpiresAt?: Date | null;
+
   @Column({
     type: 'enum',
     enum: UserRole,

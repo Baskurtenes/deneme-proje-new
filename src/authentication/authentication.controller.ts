@@ -2,6 +2,8 @@ import { Body, Controller, Post } from '@nestjs/common';
 
 import { AuthenticationService } from './authentication.service';
 import { LoginDto } from './dto/login.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 
@@ -18,5 +20,22 @@ export class AuthenticationController {
   @Post('logout')
   logout(@CurrentUser('userId') userId: number): Promise<{ message: string }> {
     return this.authenticationService.logout(userId);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  forgotPassword(
+    @Body() body: ForgotPasswordDto,
+  ): Promise<{ message: string }> {
+    return this.authenticationService.forgotPassword(body.email);
+  }
+
+  @Public()
+  @Post('reset-password')
+  resetPassword(@Body() body: ResetPasswordDto): Promise<{ message: string }> {
+    return this.authenticationService.resetPassword(
+      body.token,
+      body.newPassword,
+    );
   }
 }

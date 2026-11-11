@@ -5,6 +5,7 @@ import { APP_GUARD } from '@nestjs/core';
 
 import { User } from '../users/entities/users.entity';
 import { AuthActivity } from './entities/auth-activity.entity';
+import { MailModule } from '../mail/mail.module';
 
 import { AuthenticationService } from './authentication.service';
 import { AuthenticationController } from './authentication.controller';
@@ -15,6 +16,7 @@ import { RolesGuard } from './guards/roles.guard';
 @Module({
   imports: [
     TypeOrmModule.forFeature([User, AuthActivity]),
+    MailModule,
 
     JwtModule.register({
       secret: process.env.JWT_SECRET ?? 'dev-secret-key',
