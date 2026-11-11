@@ -491,16 +491,23 @@ async function main(): Promise<void> {
   const dataSource = app.get(DataSource);
 
   // 1) Güvenlik kontrolü — yanlış bir veritabanını temizlemeyi önler.
+  // Lokal "deneme_proje_new" DIŞINDA bir veritabanına (örn. Neon) kasıtlı
+  // olarak seed atmak istiyorsan, SEED_CONFIRM=yes ortam değişkenini
+  // ayarlayıp tekrar çalıştırman gerekir — yanlışlıkla çalıştırmayı önler.
   const options = dataSource.options as { host?: string; database?: string };
-  if (options.host !== 'localhost' || options.database !== 'deneme_proje_new') {
+  const isKnownLocalDatabase =
+    options.host === 'localhost' && options.database === 'deneme_proje_new';
+
+  if (!isKnownLocalDatabase && process.env.SEED_CONFIRM !== 'yes') {
     throw new Error(
       `Beklenmeyen veritabanı bağlantısı (host=${options.host}, database=${options.database}). ` +
-        'Seed script sadece lokal "deneme_proje_new" veritabanında çalışır — iptal edildi.',
+        'Bu, lokal geliştirme veritabanı değil. Buraya kasıtlı olarak seed atmak istiyorsan, ' +
+        'SEED_CONFIRM=yes ortam değişkeniyle tekrar çalıştır.',
     );
   }
 
   console.log(
-    `Bağlı veritabanı: ${options.host}/${options.database} (lokal geliştirme) — devam ediliyor.`,
+    `Bağlı veritabanı: ${options.host}/${options.database}${isKnownLocalDatabase ? ' (lokal geliştirme)' : ' (SEED_CONFIRM ile onaylandı)'} — devam ediliyor.`,
   );
 
   // 2) Mevcut veriyi temizle (şema/tablolar silinmiyor, sadece satırlar).

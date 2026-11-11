@@ -29,6 +29,10 @@ import { MarketDataModule } from './market-data/market-data.module';
       database: process.env.DB_NAME ?? 'deneme_proje_new',
       autoLoadEntities: true,
       synchronize: true,
+      // Neon gibi bulut Postgres sağlayıcıları SSL zorunlu kılıyor; lokal
+      // Postgres container'ında SSL yok, bu yüzden varsayılan false.
+      ssl:
+        process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
     }),
 
     UsersModule,
