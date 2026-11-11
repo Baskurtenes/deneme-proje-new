@@ -40,24 +40,6 @@ const CATEGORY_NAMES: string[] = [
   'Teknoloji Politikası',
 ];
 
-// Her kategorideki haberlere, o kategoriyle alakalı, ücretsiz (Unsplash
-// License) bir kapak görseli atanıyor — kategori başına tek görsel kullanmak,
-// her haber için ayrı bir görsel aramaktan daha pratik ve yeterince alakalı.
-const CATEGORY_COVER_IMAGES: Record<string, string> = {
-  'Yapay Zeka':
-    'https://images.unsplash.com/photo-1786539861492-68d0d195ba3c?w=1200&q=80&auto=format&fit=crop',
-  Girişimler:
-    'https://images.unsplash.com/photo-1681164315393-8d2850f570fa?w=1200&q=80&auto=format&fit=crop',
-  'Yatırım & Exit':
-    'https://images.unsplash.com/photo-1768055104929-cf2317674a80?w=1200&q=80&auto=format&fit=crop',
-  'Siber Güvenlik':
-    'https://images.unsplash.com/photo-1760199789455-49098afd02f0?w=1200&q=80&auto=format&fit=crop',
-  'Ürün & İnovasyon':
-    'https://images.unsplash.com/photo-1587355760421-b9de3226a046?w=1200&q=80&auto=format&fit=crop',
-  'Teknoloji Politikası':
-    'https://images.unsplash.com/photo-1524234107056-1c1f48f64ab8?w=1200&q=80&auto=format&fit=crop',
-};
-
 interface DemoUserSeed {
   key: string;
   firstName: string;
@@ -112,6 +94,8 @@ const PREMIUM_KEY = 'mert';
 const EXPIRED_PREMIUM_KEY = 'sena';
 
 // index -> (category, author, premium?, kaç gün önce yayınlandı, başlık, içerik, etiketler?)
+// coverImageUrl: her haberin konusuna uygun, ücretsiz (Unsplash License) bir
+// kapak görseli — her haberde farklı bir görsel kullanılıyor (tekrar yok).
 interface NewsSeed {
   category: string;
   author: string;
@@ -120,6 +104,7 @@ interface NewsSeed {
   title: string;
   body: string;
   tags?: string[];
+  coverImageUrl: string;
 }
 
 const NEWS_SEED: NewsSeed[] = [
@@ -132,6 +117,8 @@ const NEWS_SEED: NewsSeed[] = [
       'Türkçe Dil Modelinde Yeni Bir Aşama: Daha Az Veriyle Daha İyi Sonuç',
     body: 'Yerli bir araştırma ekibi, Türkçe doğal dil işleme modelinde daha az eğitim verisiyle daha yüksek doğruluk elde ettiklerini duyurdu. Ekip, modelin özellikle müşteri hizmetleri ve belge özetleme senaryolarında test edildiğini belirtti. Çalışmanın açık kaynak olarak paylaşılması planlanıyor.',
     tags: ['LLM', 'Türkçe NLP'],
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1675557009875-436f71457475?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Yapay Zeka',
@@ -141,6 +128,8 @@ const NEWS_SEED: NewsSeed[] = [
     title: 'Yapay Zeka Destekli Tanı Sistemine Sağlık Sektöründen Yoğun İlgi',
     body: 'Bir sağlık teknolojisi şirketi, geliştirdiği görüntü analiz sistemiyle erken teşhis süreçlerini hızlandırdığını açıkladı. Sistem, pilot hastanelerde radyoloji uzmanlarına ikinci bir görüş sunacak şekilde konumlandırılıyor. Şirket, düzenleyici onay sürecinin devam ettiğini belirtti.',
     tags: ['Sağlık Teknolojisi', 'Yapay Zeka'],
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1758691461973-553db5285280?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Yapay Zeka',
@@ -149,6 +138,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 6,
     title: 'Yapay Zeka Ajanları Kurumsal Yazılımlara Entegre Ediliyor',
     body: 'Kurumsal yazılım sağlayıcıları, otomatik görev tamamlayan yapay zeka ajanlarını ürünlerine eklemeye başladı. Bu ajanlar, e-posta yanıtlama ve rapor hazırlama gibi tekrarlayan işleri insan müdahalesi olmadan tamamlayabiliyor. Uzmanlar, benimseme hızının önümüzdeki yıl artacağını öngörüyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1762328862557-e0a36587cd3c?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Yapay Zeka',
@@ -158,6 +149,8 @@ const NEWS_SEED: NewsSeed[] = [
     title: 'Büyük Dil Modeli Eğitiminde Enerji Maliyeti Tartışması Büyüyor',
     body: 'Büyük dil modellerinin eğitiminde harcanan enerji miktarı, sektörde sürdürülebilirlik tartışmalarını yeniden gündeme getirdi. Bazı şirketler, daha küçük ve verimli modellere yönelerek maliyeti düşürmeyi hedefliyor. Analistler, bu yönelimin önümüzdeki dönemde yaygınlaşacağını değerlendiriyor.',
     tags: ['LLM', 'Sürdürülebilirlik'],
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1668196469420-5947dc8236e3?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Yapay Zeka',
@@ -167,6 +160,8 @@ const NEWS_SEED: NewsSeed[] = [
     title: 'Üretken Yapay Zeka Araçları Küçük İşletmelerde Yaygınlaşıyor',
     body: 'Küçük ve orta ölçekli işletmeler, içerik üretimi ve müşteri desteğinde üretken yapay zeka araçlarını giderek daha fazla kullanıyor. Kullanıcılar, bu araçların özellikle zaman tasarrufu sağladığını belirtiyor. Sektör temsilcileri, fiyatlandırma modellerinin daha esnek hale geldiğini aktardı.',
     tags: ['Üretken Yapay Zeka', 'KOBİ'],
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1684327596702-6bbbe1422375?w=1200&q=80&auto=format&fit=crop',
   },
 
   {
@@ -176,6 +171,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 0,
     title: 'Erken Aşama Girişimlere Yönelik Yeni Hızlandırma Programı Başladı',
     body: 'Bir girişim hızlandırma programı, erken aşamadaki teknoloji girişimlerine mentorluk ve ofis desteği sunmaya başladığını duyurdu. Program kapsamında seçilen girişimler, üç aylık yoğun bir danışmanlık sürecinden geçecek. Başvuruların önümüzdeki ay sonuçlanması bekleniyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Girişimler',
@@ -184,6 +181,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 2,
     title: 'Girişimcilik Ekosisteminde Kadın Kurucu Sayısı Artıyor',
     body: 'Son bir yıllık verilere göre, teknoloji girişimlerinde kadın kurucu oranında belirgin bir artış gözlendi. Ekosistem temsilcileri, bu artışın mentorluk programlarının etkisiyle ilişkili olabileceğini değerlendirdi. Yeni destek programlarının bu eğilimi güçlendirmesi hedefleniyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1758876017801-f5a892ee460a?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Girişimler',
@@ -192,6 +191,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 4,
     title: 'Girişimler Arası İş Birliği Modelleri Yaygınlaşıyor',
     body: 'Farklı alanlarda faaliyet gösteren girişimler, ürünlerini birbirine entegre ederek ortak müşteri tabanına ulaşmayı hedefliyor. Bu tür iş birlikleri, özellikle pazarlama maliyetlerini paylaşma açısından avantaj sağlıyor. Uzmanlar, modelin büyüme aşamasındaki girişimler için cazip olduğunu belirtiyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1549923746-c502d488b3ea?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Girişimler',
@@ -201,6 +202,8 @@ const NEWS_SEED: NewsSeed[] = [
     title: 'Bir Girişim, Seri A Turunda Beklenenin Üzerinde Yatırım Aldı',
     body: 'Erken aşama bir teknoloji girişimi, Seri A yatırım turunda hedeflediği rakamın üzerinde bir finansman sağladığını duyurdu. Kurucu ekip, yatırımın büyük kısmını ürün geliştirme ve yeni pazarlara açılma için kullanacaklarını belirtti. Turda yerli ve yabancı yatırımcılar yer aldı.',
     tags: ['Seri A', 'Yatırım'],
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1758519289022-5f9dea0d8cdc?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Girişimler',
@@ -209,6 +212,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 11,
     title: 'Girişim Vize Programına Başvurular Yeniden Açıldı',
     body: 'Yurt dışında büyümeyi hedefleyen girişimciler için düzenlenen vize destek programına başvurular yeniden açıldı. Program, seçilen girişimcilere danışmanlık ve başvuru sürecinde rehberlik sağlıyor. Geçen dönem başvuranların büyük kısmının süreci başarıyla tamamladığı belirtildi.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1463974410942-a86f10912495?w=1200&q=80&auto=format&fit=crop',
   },
 
   {
@@ -218,6 +223,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 1,
     title: 'Teknoloji Girişimlerine Yönelik Fon Büyüklüğü Yeni Rekor Kırdı',
     body: 'Bölgedeki teknoloji girişimlerine ayrılan toplam yatırım fonu büyüklüğü, önceki yılın rakamlarını geride bıraktı. Yatırımcılar, özellikle yapay zeka ve finansal teknoloji alanındaki girişimlere ilgisini artırdı. Analistler, bu eğilimin yıl sonuna kadar süreceğini öngörüyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1758519289013-9442fb2aeac6?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Yatırım & Exit',
@@ -227,6 +234,8 @@ const NEWS_SEED: NewsSeed[] = [
     title: 'Bir Teknoloji Şirketi Küresel Oyuncuya Satıldı',
     body: 'Yerli bir teknoloji şirketi, uluslararası bir oyuncu tarafından satın alındığını duyurdu. Anlaşma detayları açıklanmadı ancak kurucu ekibin şirkette görevine devam edeceği belirtildi. Sektör temsilcileri, bu satışın bölgedeki exit hareketliliğini artırabileceğini değerlendirdi.',
     tags: ['Exit', 'Birleşme ve Satın Alma'],
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1758518731462-d091b0b4ed0d?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Yatırım & Exit',
@@ -235,6 +244,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 8,
     title: 'Melek Yatırımcı Ağı Yeni Üyelerle Genişliyor',
     body: 'Bir melek yatırımcı ağı, erken aşama girişimlere kaynak aktarmak amacıyla yeni üyelerle genişlediğini açıkladı. Ağ, özellikle ilk yatırımını yapacak girişimcilere mentorluk desteği de sunuyor. Üyeler arasında deneyimli teknoloji yöneticileri de bulunuyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1758518727613-00192aed759b?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Yatırım & Exit',
@@ -244,6 +255,8 @@ const NEWS_SEED: NewsSeed[] = [
     title: 'Risk Sermayesi Fonları Erken Aşamaya Ağırlık Veriyor',
     body: 'Risk sermayesi fonları, son dönemde erken aşama girişimlere ayırdıkları payı artırdı. Fon yöneticileri, bu değişimin uzun vadeli büyüme potansiyeli taşıyan ekiplere odaklanma isteğinden kaynaklandığını belirtti. Girişimciler, bu eğilimi olumlu karşıladıklarını ifade etti.',
     tags: ['Risk Sermayesi', 'Yatırım'],
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1726056652663-8f1e42b2fc95?w=1200&q=80&auto=format&fit=crop',
   },
 
   {
@@ -253,6 +266,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 2,
     title: 'Kurumsal Veri Güvenliğinde Yeni Standartlar Konuşuluyor',
     body: 'Siber güvenlik uzmanları, kurumsal veri koruma standartlarının güncellenmesi gerektiğini vurguladı. Özellikle uzaktan çalışma modellerinin yaygınlaşmasıyla birlikte yeni risk alanları ortaya çıktığı belirtildi. Şirketlere, çalışan farkındalık eğitimlerini artırmaları öneriliyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1642783327432-d269921e0f20?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Siber Güvenlik',
@@ -262,6 +277,8 @@ const NEWS_SEED: NewsSeed[] = [
     title:
       'Küçük İşletmeler Siber Saldırılara Karşı Daha Dirençli Hale Geliyor',
     body: 'Küçük ve orta ölçekli işletmeler, temel siber güvenlik önlemlerini artırarak saldırılara karşı direncini yükseltiyor. Uzmanlar, düzenli yedekleme ve çok faktörlü kimlik doğrulamanın en etkili yöntemler arasında olduğunu belirtti. Destek programlarının bu alandaki farkındalığı artırdığı gözlendi.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1742836531258-052ce894f42e?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Siber Güvenlik',
@@ -271,6 +288,8 @@ const NEWS_SEED: NewsSeed[] = [
     title: 'Büyük Ölçekli Veri İhlali Sektörde Alarm Oluşturdu',
     body: 'Bir teknoloji şirketinde yaşanan veri ihlali, sektörde güvenlik önlemlerinin yeniden gözden geçirilmesine neden oldu. Şirket, etkilenen kullanıcıları bilgilendirdiğini ve ek güvenlik katmanları eklediğini açıkladı. Uzmanlar, benzer olayların önlenmesi için düzenli denetimlerin önemine dikkat çekti.',
     tags: ['Veri İhlali', 'Siber Güvenlik'],
+    coverImageUrl:
+      'https://images.unsplash.com/flagged/photo-1560854351-80d479959a1f?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Siber Güvenlik',
@@ -279,6 +298,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 19,
     title: 'Siber Güvenlik Alanında Nitelikli İşgücü Açığı Büyüyor',
     body: 'Sektör raporlarına göre, siber güvenlik alanında nitelikli işgücü açığı büyümeye devam ediyor. Şirketler, bu açığı kapatmak için iç eğitim programlarına yatırım yapıyor. Üniversitelerin ilgili bölümlerdeki kontenjanları artırması da gündemde.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1705579609949-f4a73c9eee4f?w=1200&q=80&auto=format&fit=crop',
   },
 
   {
@@ -289,6 +310,8 @@ const NEWS_SEED: NewsSeed[] = [
     title:
       'Kullanıcı Deneyimi Tasarımında Yapay Zeka Destekli Araçlar Yükselişte',
     body: 'Ürün tasarım ekipleri, kullanıcı deneyimi süreçlerinde yapay zeka destekli prototipleme araçlarını giderek daha fazla tercih ediyor. Bu araçlar, tasarım sürecini hızlandırırken test aşamasında da zaman tasarrufu sağlıyor. Tasarımcılar, araçların yaratıcı sürece engel olmadığını vurguluyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1587355760421-b9de3226a046?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Ürün & İnovasyon',
@@ -298,6 +321,8 @@ const NEWS_SEED: NewsSeed[] = [
     title:
       'Ürün Geliştirme Ekiplerinde Çevik Metodolojiler Yeniden Şekilleniyor',
     body: 'Teknoloji şirketleri, ürün geliştirme süreçlerinde çevik metodolojileri uzaktan çalışma düzenine göre yeniden yapılandırıyor. Ekipler, kısa döngülü geri bildirim mekanizmalarının verimliliği artırdığını belirtiyor. Yöneticiler, bu modelin kalıcı hale gelebileceğini değerlendiriyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1766074903112-79661da9ab45?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Ürün & İnovasyon',
@@ -306,6 +331,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 12,
     title: 'Donanım Girişimleri Yazılım Odaklı İş Modellerine Yöneliyor',
     body: 'Donanım üreten girişimler, gelir modellerini çeşitlendirmek amacıyla yazılım ve abonelik tabanlı hizmetlere yöneliyor. Bu yaklaşım, tek seferlik satış yerine sürekli gelir akışı yaratmayı hedefliyor. Yatırımcılar, bu tür hibrit modelleri olumlu değerlendiriyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1723622555972-37af178c623a?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Ürün & İnovasyon',
@@ -316,6 +343,8 @@ const NEWS_SEED: NewsSeed[] = [
       'Yeni Nesil Ürün Analitiği Araçları Karar Alma Sürecini Hızlandırıyor',
     body: 'Ürün ekipleri, kullanıcı davranışını gerçek zamanlı analiz eden yeni nesil araçlarla karar alma süreçlerini hızlandırıyor. Bu araçlar, özellik önceliklendirmede veri odaklı bir yaklaşım sunuyor. Şirketler, araçların entegrasyon sürecinin kısa sürdüğünü belirtiyor.',
     tags: ['Ürün Analitiği', 'Veri Odaklı Karar'],
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1686061592689-312bbfb5c055?w=1200&q=80&auto=format&fit=crop',
   },
 
   {
@@ -326,6 +355,8 @@ const NEWS_SEED: NewsSeed[] = [
     title: 'Yapay Zeka Düzenlemelerine İlişkin Yeni Taslak Paylaşıldı',
     body: 'Yetkililer, yapay zeka uygulamalarının şeffaflık ve hesap verebilirlik ilkelerini kapsayan yeni bir düzenleme taslağı paylaştı. Taslak, özellikle yüksek riskli uygulamalar için ek denetim mekanizmaları öngörüyor. Sektör temsilcileri, düzenlemenin inovasyonu engellememesi gerektiğini vurguladı.',
     tags: ['Regülasyon', 'Yapay Zeka'],
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1664575262619-b28fef7a40a4?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Teknoloji Politikası',
@@ -335,6 +366,8 @@ const NEWS_SEED: NewsSeed[] = [
     title:
       'Veri Yerelleştirme Tartışmaları Teknoloji Şirketlerini Yakından İlgilendiriyor',
     body: 'Veri yerelleştirme gereklilikleri, uluslararası teknoloji şirketlerinin operasyon maliyetlerini doğrudan etkiliyor. Şirketler, yerel veri merkezi yatırımlarını artırarak uyum sağlamaya çalışıyor. Politika yapıcılar, düzenlemenin veri güvenliğini artırmayı hedeflediğini belirtiyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1744868562210-fffb7fa882d9?w=1200&q=80&auto=format&fit=crop',
   },
   {
     category: 'Teknoloji Politikası',
@@ -343,6 +376,8 @@ const NEWS_SEED: NewsSeed[] = [
     daysAgo: 15,
     title: 'Dijital Okuryazarlık Programları Kamu Kurumlarına Yayılıyor',
     body: 'Kamu kurumları, çalışanlarına yönelik dijital okuryazarlık ve temel yapay zeka eğitimi programlarını genişletiyor. Programlar, kurumsal verimliliği artırmanın yanı sıra dijital dönüşüm sürecini hızlandırmayı hedefliyor. Katılımcılardan alınan geri bildirimler olumlu olarak değerlendiriliyor.',
+    coverImageUrl:
+      'https://images.unsplash.com/photo-1745556380300-f9a6dd5854da?w=1200&q=80&auto=format&fit=crop',
   },
 ];
 
@@ -611,15 +646,12 @@ async function main(): Promise<void> {
       author.id,
     );
 
-    const coverImageUrl = CATEGORY_COVER_IMAGES[item.category];
-    if (coverImageUrl) {
-      await newsService.setCoverImage(
-        news.id,
-        author.id,
-        UserRole.USER,
-        coverImageUrl,
-      );
-    }
+    await newsService.setCoverImage(
+      news.id,
+      author.id,
+      UserRole.USER,
+      item.coverImageUrl,
+    );
 
     newsRecords.push({ id: news.id, daysAgo: item.daysAgo });
   }
