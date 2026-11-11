@@ -65,9 +65,9 @@
         </div>
       </div>
 
-      <h2 class="section-title mb-4">Haber Gönder (Demo E-posta)</h2>
+      <h2 class="section-title mb-4">Haber Gönder (E-posta)</h2>
       <p class="form-text-hint mb-3">
-        Gerçek bir e-posta gönderilmez, sunucu loglarına yazılır — demo amaçlıdır.
+        Seçtiğin haber, seçtiğin kullanıcılara gerçek bir e-posta olarak gönderilir (SendGrid üzerinden).
       </p>
       <div class="card mb-5">
         <div class="card-body p-4">
@@ -80,8 +80,16 @@
               <input class="form-check-input" type="checkbox" id="mailAllUsers" checked />
               <label class="form-check-label" for="mailAllUsers">Tüm kullanıcılara gönder</label>
             </div>
-            <div id="mailUserCheckboxes" class="d-none mb-3"></div>
-            <button class="btn btn-primary" type="submit">Gönder (Demo)</button>
+            <div id="mailUserPicker" class="d-none mb-3">
+              <input
+                class="form-control mb-2"
+                type="text"
+                id="mailUserSearch"
+                placeholder="İsme veya e-postaya göre ara..."
+              />
+              <div id="mailUserCheckboxes"></div>
+            </div>
+            <button class="btn btn-primary" type="submit">Gönder</button>
           </form>
         </div>
       </div>
@@ -251,7 +259,7 @@
           document.getElementById('mailUserCheckboxes').innerHTML = users
             .map(
               (user) => `
-                <div class="form-check">
+                <div class="form-check" data-user-search="${escapeHtml(`${user.firstName} ${user.lastName} ${user.email}`.toLowerCase())}">
                   <input class="form-check-input" type="checkbox" value="${user.id}" id="mailUser${user.id}" />
                   <label class="form-check-label" for="mailUser${user.id}">
                     ${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)} (${escapeHtml(user.email)})
@@ -266,7 +274,19 @@
       }
 
       document.getElementById('mailAllUsers').addEventListener('change', (event) => {
-        document.getElementById('mailUserCheckboxes').classList.toggle('d-none', event.target.checked);
+        document.getElementById('mailUserPicker').classList.toggle('d-none', event.target.checked);
+      });
+
+      // Kullanıcı listesi kalabalıklaşınca isimle/e-postayla filtreleme
+      // yapabilmek için — checkbox'lar DOM'dan kaldırılmıyor, sadece
+      // eşleşmeyenler gizleniyor, böylece aranırken seçim kaybolmuyor.
+      document.getElementById('mailUserSearch').addEventListener('input', (event) => {
+        const query = event.target.value.trim().toLowerCase();
+
+        document.querySelectorAll('#mailUserCheckboxes [data-user-search]').forEach((row) => {
+          const matches = row.dataset.userSearch.includes(query);
+          row.classList.toggle('d-none', !matches);
+        });
       });
 
       document.getElementById('mailForm').addEventListener('submit', async (event) => {
@@ -288,7 +308,7 @@
             body: JSON.stringify({ newsId, userIds }),
           });
           document.getElementById('successBox').textContent =
-            `${result.sentCount} kullanıcıya gönderildi (demo).`;
+            `${result.sentCount} kullanıcıya gönderildi.`;
           document.getElementById('successBox').classList.remove('d-none');
         } catch (error) {
           showError('errorBox', error);
