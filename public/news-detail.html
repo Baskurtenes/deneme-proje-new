@@ -318,10 +318,13 @@
         const isAdmin = currentUser?.role === 'admin';
         const firstName = comment.author?.firstName ?? '?';
         const lastName = comment.author?.lastName ?? '';
+        const avatar = comment.author?.profileImageUrl
+          ? `<img class="comment-avatar" src="${escapeHtml(comment.author.profileImageUrl)}" alt="">`
+          : `<span class="comment-avatar">${escapeHtml(initials(firstName, lastName))}</span>`;
 
         return `
           <div class="comment-item">
-            <span class="comment-avatar">${escapeHtml(initials(firstName, lastName))}</span>
+            ${avatar}
             <div class="comment-body">
               <div class="d-flex justify-content-between align-items-center">
                 <span class="comment-author">${escapeHtml(firstName)} ${escapeHtml(lastName)}</span>

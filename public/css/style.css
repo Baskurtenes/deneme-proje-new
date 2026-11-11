@@ -842,6 +842,7 @@ body > .container {
   font-weight: 700;
   font-size: 0.75rem;
   flex-shrink: 0;
+  object-fit: cover;
 }
 
 .comment-author {
