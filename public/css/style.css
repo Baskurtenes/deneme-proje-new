@@ -279,6 +279,7 @@ body > .container {
   font-weight: 700;
   font-size: 0.7rem;
   flex-shrink: 0;
+  object-fit: cover;
 }
 
 .app-nav__email {

@@ -160,7 +160,7 @@ function renderNavbar(activePage) {
             ${
               user
                 ? `<a class="btn btn-sm btn-primary" href="news-create.html">+ Haber Oluştur</a>
-                   <span class="app-nav__avatar">${escapeHtml(initials(user.email))}</span>
+                   <span class="app-nav__avatar" id="navAvatar">${escapeHtml(initials(user.email))}</span>
                    <span class="app-nav__email d-none d-sm-inline">${escapeHtml(user.email)}</span>
                    <button class="btn btn-sm btn-ghost" id="logoutBtn">Çıkış</button>`
                 : `<a class="btn btn-sm btn-primary" href="login.html">Giriş Yap</a>`
@@ -190,6 +190,29 @@ function renderNavbar(activePage) {
   `;
 
   document.getElementById('logoutBtn')?.addEventListener('click', logout);
+
+  // Navbar'daki baloncuk, profil fotoğrafı varsa onu gösterir — JWT'de
+  // profileImageUrl olmadığından bu bilgi için ayrı bir istek gerekiyor.
+  if (user) {
+    apiFetch('/users/me')
+      .then((me) => {
+        if (!me.profileImageUrl) {
+          return;
+        }
+        const avatar = document.getElementById('navAvatar');
+        if (!avatar) {
+          return;
+        }
+        const img = document.createElement('img');
+        img.src = me.profileImageUrl;
+        img.alt = '';
+        img.className = 'app-nav__avatar';
+        avatar.replaceWith(img);
+      })
+      .catch(() => {
+        // Avatar ikincil bir detay — yüklenemezse baş harfler görünmeye devam eder.
+      });
+  }
 
   // Kategori şeridi gerçek /categories verisiyle dolduruluyor — bu endpoint
   // herkese açık, misafir ziyaretçiler de kategori gezinmesini görür.

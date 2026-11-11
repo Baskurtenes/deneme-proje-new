@@ -29,6 +29,9 @@ export class User {
   })
   password!: string;
 
+  @Column({ nullable: true, type: 'varchar' })
+  profileImageUrl?: string | null;
+
   // Şifremi unuttum akışı için: token'ın kendisi değil, hash'i saklanır
   // (veritabanı sızarsa token'lar da ele geçmesin diye) ve 30 dakika sonra
   // geçersiz olur. select: false — normal sorgularda dönmesin.

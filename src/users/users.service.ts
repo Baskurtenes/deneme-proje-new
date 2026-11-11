@@ -7,8 +7,11 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { unlink } from 'fs/promises';
+import { basename, join } from 'path';
 
 import { User } from './entities/users.entity';
+import { PROFILE_IMAGE_UPLOAD_DIR } from './profile-image.multer-options';
 import { NewsArticle } from '../news/entities/news.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -84,16 +87,9 @@ export class UsersService {
     requestingUserId: number,
     requestingUserRole: UserRole,
   ): Promise<User> {
-    const isSelf = requestingUserId === id;
-    const isAdmin = requestingUserRole === UserRole.ADMIN;
-
-    if (!isSelf && !isAdmin) {
-      throw new ForbiddenException(
-        'Başka bir kullanıcının hesabını değiştiremezsiniz',
-      );
-    }
-
     const user = await this.findOne(id);
+
+    this.assertCanModify(user, requestingUserId, requestingUserRole);
 
     if (body.email && body.email !== user.email) {
       const existingUser = await this.userRepository.findOneBy({
@@ -173,5 +169,72 @@ export class UsersService {
     }
 
     return history;
+  }
+
+  // Dosya yükleme (multipart) veya harici bir link (URL) — ikisi de
+  // profileImageUrl'e yazılıyor, news.service.ts'teki setCoverImage ile aynı mantık.
+  async setProfileImage(
+    id: number,
+    requestingUserId: number,
+    requestingUserRole: UserRole,
+    profileImageUrl: string,
+  ): Promise<User> {
+    const user = await this.findOne(id);
+
+    this.assertCanModify(user, requestingUserId, requestingUserRole);
+
+    await this.deleteProfileImageFile(user.profileImageUrl);
+    user.profileImageUrl = profileImageUrl;
+
+    return this.userRepository.save(user);
+  }
+
+  async removeProfileImage(
+    id: number,
+    requestingUserId: number,
+    requestingUserRole: UserRole,
+  ): Promise<User> {
+    const user = await this.findOne(id);
+
+    this.assertCanModify(user, requestingUserId, requestingUserRole);
+
+    await this.deleteProfileImageFile(user.profileImageUrl);
+    user.profileImageUrl = null;
+
+    return this.userRepository.save(user);
+  }
+
+  // Eski profil fotoğrafı değiştirilirken/kaldırılırken diskteki dosyayı da
+  // siler. Harici bir link ise (Google'dan yapıştırılmış bir URL) bizim
+  // diskimizde silinecek bir dosya yok, o yüzden hiç denenmiyor.
+  private async deleteProfileImageFile(
+    profileImageUrl: string | null | undefined,
+  ): Promise<void> {
+    if (!profileImageUrl?.startsWith('/uploads/avatars/')) {
+      return;
+    }
+
+    try {
+      await unlink(join(PROFILE_IMAGE_UPLOAD_DIR, basename(profileImageUrl)));
+    } catch {
+      // dosya zaten yoksa veya silinemiyorsa akışı bozma
+    }
+  }
+
+  // update()/setProfileImage()/removeProfileImage() aynı "kendisi veya ADMIN"
+  // kuralını kullandığı için tek bir yerde tutuluyor.
+  private assertCanModify(
+    user: User,
+    requestingUserId: number,
+    requestingUserRole: UserRole,
+  ): void {
+    const isSelf = user.id === requestingUserId;
+    const isAdmin = requestingUserRole === UserRole.ADMIN;
+
+    if (!isSelf && !isAdmin) {
+      throw new ForbiddenException(
+        'Başka bir kullanıcının hesabını değiştiremezsiniz',
+      );
+    }
   }
 }

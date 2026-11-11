@@ -21,11 +21,29 @@
       <h2 class="page-title mb-4">Profilim</h2>
 
       <div class="card mb-4">
-        <div class="card-body p-4 d-flex align-items-center gap-3">
-          <span class="app-nav__avatar" style="width: 52px; height: 52px; font-size: 1.1rem" id="profileAvatar"></span>
-          <div>
+        <div class="card-body p-4 d-flex align-items-center gap-3 flex-wrap">
+          <span class="app-nav__avatar d-none" style="width: 52px; height: 52px; font-size: 1.1rem" id="profileAvatar"></span>
+          <img class="app-nav__avatar d-none" style="width: 52px; height: 52px" id="profileAvatarImg" alt="" />
+          <div class="flex-grow-1">
             <div class="fw-semibold" id="profileName">—</div>
             <div class="news-meta" id="profileEmail"></div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <label class="btn btn-sm btn-ghost mb-0" for="profileImageInput">
+              Fotoğraf Yükle
+            </label>
+            <input
+              type="file"
+              id="profileImageInput"
+              accept="image/jpeg,image/png,image/webp"
+              class="d-none"
+            />
+            <button class="btn btn-sm btn-ghost" type="button" id="profileImageUrlBtn">
+              Link ile Ekle
+            </button>
+            <button class="btn btn-sm btn-ghost d-none" type="button" id="removeProfileImageBtn">
+              Kaldır
+            </button>
           </div>
         </div>
       </div>
@@ -82,14 +100,34 @@
       requireLogin();
       renderNavbar('profile');
 
+      let myId;
+
+      function renderProfileAvatar(me) {
+        const avatarSpan = document.getElementById('profileAvatar');
+        const avatarImg = document.getElementById('profileAvatarImg');
+
+        if (me.profileImageUrl) {
+          avatarImg.src = me.profileImageUrl;
+          avatarImg.classList.remove('d-none');
+          avatarSpan.classList.add('d-none');
+          document.getElementById('removeProfileImageBtn').classList.remove('d-none');
+        } else {
+          avatarSpan.textContent = initials(me.firstName, me.lastName);
+          avatarSpan.classList.remove('d-none');
+          avatarImg.classList.add('d-none');
+          document.getElementById('removeProfileImageBtn').classList.add('d-none');
+        }
+      }
+
       async function loadProfile() {
         try {
           const me = await apiFetch('/users/me');
+          myId = me.id;
           document.querySelector('[name="firstName"]').value = me.firstName;
           document.querySelector('[name="lastName"]').value = me.lastName;
           document.querySelector('[name="email"]').value = me.email;
 
-          document.getElementById('profileAvatar').textContent = initials(me.firstName, me.lastName);
+          renderProfileAvatar(me);
           document.getElementById('profileName').textContent = `${me.firstName} ${me.lastName}`;
           document.getElementById('profileEmail').textContent = me.email;
         } catch (error) {
@@ -167,6 +205,67 @@
           document.getElementById('successBox').textContent = 'Profil güncellendi.';
           document.getElementById('successBox').classList.remove('d-none');
           document.querySelector('[name="password"]').value = '';
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      });
+
+      // apiFetch her zaman JSON Content-Type kullanıyor; dosya yüklemesi için
+      // multipart/form-data gerektiğinden burada doğrudan fetch() kullanılıyor.
+      document.getElementById('profileImageInput').addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+
+        if (!file) {
+          return;
+        }
+
+        const imageFormData = new FormData();
+        imageFormData.append('image', file);
+
+        try {
+          const response = await fetch(`/users/${myId}/profile-image`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${getToken()}` },
+            body: imageFormData,
+          });
+
+          if (!response.ok) {
+            const body = await response.json();
+            throw new Error(body.message || 'Fotoğraf yüklenemedi');
+          }
+
+          loadProfile();
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      });
+
+      document.getElementById('profileImageUrlBtn').addEventListener('click', async () => {
+        const url = prompt('Fotoğrafın linkini yapıştır:');
+
+        if (!url) {
+          return;
+        }
+
+        try {
+          await apiFetch(`/users/${myId}/profile-image-url`, {
+            method: 'PATCH',
+            body: JSON.stringify({ url }),
+          });
+          loadProfile();
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      });
+
+      document.getElementById('removeProfileImageBtn').addEventListener('click', async () => {
+        if (!confirm('Profil fotoğrafını kaldırmak istediğine emin misin?')) {
+          return;
+        }
+
+        try {
+          await apiFetch(`/users/${myId}/profile-image`, { method: 'DELETE' });
+          loadProfile();
         } catch (error) {
           showError('errorBox', error);
         }
