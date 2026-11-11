@@ -11,18 +11,21 @@ interface ExchangeRateApiResponse {
   rates: Record<string, number>;
 }
 
+// gold-api.com, ons başına (troy ounce) CANLI altın fiyatını USD cinsinden
+// döndürüyor — anahtar gerektirmeyen ücretsiz bir servis.
+interface GoldApiResponse {
+  price: number;
+}
+
+const TROY_OUNCE_IN_GRAMS = 31.1035;
+
 @Injectable()
 export class MarketDataService {
-  // Basit bellek-içi cache — her istekte dış servisi çağırmamak için.
+  // Basit bellek-içi cache — her istekte dış servisleri çağırmamak için.
   // Redis/queue gerektirmeyen en basit çözüm: sadece bir zaman damgası.
   private cachedRates: MarketRates | null = null;
   private cachedAtMs = 0;
   private readonly cacheDurationMs = 5 * 60 * 1000;
-
-  // Ücretsiz, anahtarsız bir altın fiyatı API'si bulunamadığı için gram altın,
-  // sabit bir ons/USD referans değeri ile CANLI USD/TRY kurunun çarpımından
-  // türetiliyor. USD/EUR/TRY kurları ise gerçek zamanlı çekiliyor.
-  private readonly goldPricePerOunceUsd = 2650;
 
   async getRates(): Promise<MarketRates> {
     const now = Date.now();
@@ -32,18 +35,26 @@ export class MarketDataService {
     }
 
     try {
-      const response = await fetch(
-        'https://api.exchangerate-api.com/v4/latest/USD',
-      );
+      const [exchangeResponse, goldResponse] = await Promise.all([
+        fetch('https://api.exchangerate-api.com/v4/latest/USD'),
+        fetch('https://api.gold-api.com/price/XAU'),
+      ]);
 
-      if (!response.ok) {
-        throw new Error(`Kur servisi ${response.status} döndü`);
+      if (!exchangeResponse.ok) {
+        throw new Error(`Kur servisi ${exchangeResponse.status} döndü`);
       }
 
-      const data = (await response.json()) as ExchangeRateApiResponse;
-      const usdTry = data.rates.TRY;
-      const eurTry = usdTry / data.rates.EUR;
-      const goldGramTry = (this.goldPricePerOunceUsd / 31.1035) * usdTry;
+      if (!goldResponse.ok) {
+        throw new Error(`Altın fiyatı servisi ${goldResponse.status} döndü`);
+      }
+
+      const exchangeData =
+        (await exchangeResponse.json()) as ExchangeRateApiResponse;
+      const goldData = (await goldResponse.json()) as GoldApiResponse;
+
+      const usdTry = exchangeData.rates.TRY;
+      const eurTry = usdTry / exchangeData.rates.EUR;
+      const goldGramTry = (goldData.price / TROY_OUNCE_IN_GRAMS) * usdTry;
 
       this.cachedRates = {
         usdTry: Number(usdTry.toFixed(2)),
