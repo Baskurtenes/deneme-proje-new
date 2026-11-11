@@ -4,7 +4,7 @@ import { In, Repository } from 'typeorm';
 
 import { NewsArticle } from '../news/entities/news.entity';
 import { User } from '../users/entities/users.entity';
-import { MockEmailProvider } from './providers/mock-email.provider';
+import { SendgridEmailProvider } from './providers/sendgrid-email.provider';
 
 export interface SendNewsMailResult {
   sentCount: number;
@@ -19,13 +19,12 @@ export class MailService {
     @InjectRepository(User)
     private userRepository: Repository<User>,
 
-    private emailProvider: MockEmailProvider,
+    private emailProvider: SendgridEmailProvider,
   ) {}
 
   // Admin, seçtiği bir haberi seçtiği kullanıcılara (veya userIds boşsa
-  // tüm kullanıcılara) mail olarak gönderir. Gerçek bir SMTP servisi yok —
-  // MockEmailProvider gönderimi loglar, projenin ödeme akışındaki
-  // MockPaymentProvider ile aynı mantık.
+  // tüm kullanıcılara) mail olarak gönderir — şifre sıfırlama mailiyle aynı
+  // SendGrid hesabı/API key'i üzerinden.
   async sendNewsToUsers(
     newsId: number,
     userIds?: number[],
