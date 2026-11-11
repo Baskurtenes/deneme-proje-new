@@ -40,11 +40,14 @@ const CATEGORY_NAMES: string[] = [
   'Teknoloji Politikası',
 ];
 
+// profileImageUrl: cinsiyete uygun, sadece yüzü gösteren (Unsplash'ın
+// fit=facearea kırpmasıyla), ücretsiz lisanslı bir profil fotoğrafı.
 interface DemoUserSeed {
   key: string;
   firstName: string;
   lastName: string;
   email: string;
+  profileImageUrl: string;
 }
 
 const DEMO_USERS: DemoUserSeed[] = [
@@ -53,36 +56,48 @@ const DEMO_USERS: DemoUserSeed[] = [
     firstName: 'Deniz',
     lastName: 'Kaya',
     email: 'deniz.kaya@teknolojigundem.test',
+    profileImageUrl:
+      'https://images.unsplash.com/photo-1649433658557-54cf58577c68?fit=facearea&facepad=2.5&w=400&h=400&q=80',
   },
   {
     key: 'elif',
     firstName: 'Elif',
     lastName: 'Yıldız',
     email: 'elif.yildiz@teknolojigundem.test',
+    profileImageUrl:
+      'https://images.unsplash.com/photo-1564564295391-7f24f26f568b?fit=facearea&facepad=2.5&w=400&h=400&q=80',
   },
   {
     key: 'mert',
     firstName: 'Mert',
     lastName: 'Aydın',
     email: 'mert.aydin@teknolojigundem.test',
+    profileImageUrl:
+      'https://images.unsplash.com/photo-1667996113116-02fe641c5528?fit=facearea&facepad=2.5&w=400&h=400&q=80',
   },
   {
     key: 'sena',
     firstName: 'Sena',
     lastName: 'Kurt',
     email: 'sena.kurt@teknolojigundem.test',
+    profileImageUrl:
+      'https://images.unsplash.com/photo-1758518727888-ffa196002e59?fit=facearea&facepad=2.5&w=400&h=400&q=80',
   },
   {
     key: 'can',
     firstName: 'Can',
     lastName: 'Öztürk',
     email: 'can.ozturk@teknolojigundem.test',
+    profileImageUrl:
+      'https://images.unsplash.com/photo-1696603865152-74514c198a07?fit=facearea&facepad=2.5&w=400&h=400&q=80',
   },
   {
     key: 'ayse',
     firstName: 'Ayşe',
     lastName: 'Demir',
     email: 'ayse.demir@teknolojigundem.test',
+    profileImageUrl:
+      'https://images.unsplash.com/photo-1670301130983-d5e3fb519fe9?fit=facearea&facepad=2.5&w=400&h=400&q=80',
   },
 ];
 
@@ -610,6 +625,12 @@ async function main(): Promise<void> {
       email: demoUser.email,
       password: DEMO_PASSWORD,
     });
+    await usersService.setProfileImage(
+      created.id,
+      created.id,
+      UserRole.USER,
+      demoUser.profileImageUrl,
+    );
     usersByKey.set(demoUser.key, {
       id: created.id,
       email: demoUser.email,
