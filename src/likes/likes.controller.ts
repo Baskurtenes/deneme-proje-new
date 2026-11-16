@@ -6,11 +6,12 @@ import {
   ParseIntPipe,
   Post,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 
-import { LikesService } from './likes.service';
-import { Like } from './entities/like.entity';
+import { LikeResult, LikesService } from './likes.service';
 import { CurrentUser } from '../authentication/decorators/current-user.decorator';
 
+@ApiTags('likes')
 @Controller()
 export class LikesController {
   constructor(private likesService: LikesService) {}
@@ -19,7 +20,7 @@ export class LikesController {
   like(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser('userId') userId: number,
-  ): Promise<Like> {
+  ): Promise<LikeResult> {
     return this.likesService.like(id, userId);
   }
 

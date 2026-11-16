@@ -135,22 +135,25 @@
         }
       }
 
+      // Kendi haberlerin — onay bekleyen ve reddedilenler dahil, durumlarıyla.
       async function loadMyNews() {
         const container = document.getElementById('myNewsList');
-        const user = getCurrentUser();
 
         try {
-          const result = await apiFetch(`/news${buildQueryString({ authorId: user.userId, limit: 5 })}`);
+          const myNews = await apiFetch('/news/mine');
 
           container.innerHTML =
-            result.data.length === 0
+            myNews.length === 0
               ? '<div class="state-box"><span class="state-icon">📝</span>Henüz hiç haber yazmadın.</div>'
-              : result.data
+              : myNews
                   .map(
                     (news) => `
-                      <a href="news-detail.html?id=${news.id}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-reset">
+                      <a href="${newsUrl(news)}" class="d-flex justify-content-between align-items-center gap-3 py-2 border-bottom text-reset">
                         <span>${escapeHtml(news.title)}</span>
-                        <span class="news-meta">${formatDate(news.createdAt)}</span>
+                        <span class="d-flex align-items-center gap-2 flex-shrink-0">
+                          ${newsStatusBadge(news.status)}
+                          <span class="news-meta">${formatDate(news.createdAt)}</span>
+                        </span>
                       </a>
                     `,
                   )
@@ -173,7 +176,7 @@
                   .slice(0, 10)
                   .map(
                     (news) => `
-                      <a href="news-detail.html?id=${news.id}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-reset">
+                      <a href="${newsUrl(news)}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-reset">
                         <span>${escapeHtml(news.title)}</span>
                         <span class="news-meta">${escapeHtml(news.category?.name ?? '-')}</span>
                       </a>

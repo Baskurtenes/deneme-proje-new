@@ -9,8 +9,13 @@ import { Repository } from 'typeorm';
 import { Like } from './entities/like.entity';
 import { User } from '../users/entities/users.entity';
 import { NewsArticle } from '../news/entities/news.entity';
+import { NewsStatus } from '../news/enums/news-status.enum';
 import { UserActionsService } from '../user-actions/user-actions.service';
 import { ActionType } from '../user-actions/enums/action-type.enum';
+
+export interface LikeResult {
+  likeCount: number;
+}
 
 @Injectable()
 export class LikesService {
@@ -27,8 +32,14 @@ export class LikesService {
     private userActionsService: UserActionsService,
   ) {}
 
-  async like(newsId: number, userId: number): Promise<Like> {
-    const news = await this.newsRepository.findOneBy({ id: newsId });
+  // Cevap olarak sadece güncel beğeni sayısını döner: Like nesnesi haberin
+  // tamamını (premium metni dahil) içerdiği için olduğu gibi dönülmüyor.
+  async like(newsId: number, userId: number): Promise<LikeResult> {
+    // Sadece yayındaki haberler beğenilebilir.
+    const news = await this.newsRepository.findOneBy({
+      id: newsId,
+      status: NewsStatus.PUBLISHED,
+    });
 
     if (!news) {
       throw new NotFoundException('Haber bulunamadı');
@@ -49,11 +60,11 @@ export class LikesService {
     }
 
     const newLike = this.likeRepository.create({ user, news });
-    const savedLike = await this.likeRepository.save(newLike);
+    await this.likeRepository.save(newLike);
 
     await this.userActionsService.create(userId, ActionType.LIKE, newsId);
 
-    return savedLike;
+    return { likeCount: await this.countForNews(newsId) };
   }
 
   async unlike(newsId: number, userId: number): Promise<void> {

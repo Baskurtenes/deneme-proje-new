@@ -6,6 +6,7 @@ import 'dotenv/config';
 
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 
 async function main() {
@@ -16,6 +17,26 @@ async function main() {
       whitelist: true,
       forbidNonWhitelisted: true,
     }),
+  );
+
+  // API dokümantasyonu: /api/docs adresinde tüm endpoint'ler, istek/cevap
+  // şekilleri ve "Authorize" butonuyla token girip deneme imkânı.
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('Teknoloji Gündem API')
+    .setDescription(
+      'Haber, kullanıcı, yorum, beğeni ve premium abonelik uçları. ' +
+        'Korumalı uçları denemek için önce /authentication/login ile token ' +
+        'alın, sonra "Authorize" butonuna yapıştırın.',
+    )
+    .setVersion('2.0')
+    .addBearerAuth()
+    .addSecurityRequirements('bearer')
+    .build();
+
+  SwaggerModule.setup(
+    'api/docs',
+    app,
+    SwaggerModule.createDocument(app, swaggerConfig),
   );
 
   // Çoğu hosting servisi (Render, Railway vb.) uygulamanın kendi atadığı

@@ -40,7 +40,22 @@ function getCurrentUser() {
 
 function logout() {
   clearToken();
-  window.location.href = 'login.html';
+  window.location.href = '/login.html';
+}
+
+// Haberin paylaşılabilir, okunabilir adresi: /haber/<slug>
+function newsUrl(news) {
+  return news.slug ? `/haber/${news.slug}` : `/news-detail.html?id=${news.id}`;
+}
+
+const NEWS_STATUS_LABELS = {
+  pending: 'Onay bekliyor',
+  published: 'Yayında',
+  rejected: 'Reddedildi',
+};
+
+function newsStatusBadge(status) {
+  return `<span class="status-pill status-pill--${status}">${NEWS_STATUS_LABELS[status] ?? status}</span>`;
 }
 
 // Haber listesi gibi sayfalarda ?page=1&search=foo gibi query string'ler
@@ -65,6 +80,31 @@ function formatDate(dateString) {
     month: 'short',
     year: 'numeric',
   });
+}
+
+// Haber sitelerindeki gibi "5 dk önce", "3 saat önce"; bir haftadan eski
+// haberlerde normal tarih.
+function timeAgo(dateString) {
+  const minutes = Math.floor((Date.now() - new Date(dateString).getTime()) / 60000);
+
+  if (minutes < 1) {
+    return 'az önce';
+  }
+  if (minutes < 60) {
+    return `${minutes} dk önce`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    return `${hours} saat önce`;
+  }
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) {
+    return `${days} gün önce`;
+  }
+
+  return formatDate(dateString);
 }
 
 // Haber metninden kabaca bir okuma süresi tahmini üretir (dakikada ~200
@@ -110,6 +150,13 @@ async function apiFetch(path, options = {}) {
   const isJson = response.headers.get('content-type')?.includes('application/json');
   const body = isJson ? await response.json() : null;
 
+  // Token'ın süresi dolmuşsa (1 saat) sunucu 401 döner. Token'ı silip sayfayı
+  // misafir olarak yeniliyoruz; korumalı sayfalar zaten girişe yönlendirir.
+  if (response.status === 401 && token && path !== '/authentication/login') {
+    clearToken();
+    window.location.reload();
+  }
+
   if (!response.ok) {
     const message = body?.message || 'İşlem tamamlanamadı. Lütfen tekrar dene.';
     throw new Error(Array.isArray(message) ? message.join(', ') : message);
@@ -122,7 +169,7 @@ async function apiFetch(path, options = {}) {
 // başında çağrılır.
 function requireLogin() {
   if (!isLoggedIn()) {
-    window.location.href = 'login.html';
+    window.location.href = '/login.html';
   }
 }
 
@@ -159,30 +206,30 @@ function renderNavbar(activePage) {
           <div class="app-nav__account">
             ${
               user
-                ? `<a class="btn btn-sm btn-primary" href="news-create.html">+ Haber Oluştur</a>
+                ? `<a class="btn btn-sm btn-primary" href="/news-create.html">+ Haber Oluştur</a>
                    <span class="app-nav__avatar" id="navAvatar">${escapeHtml(initials(user.email))}</span>
                    <span class="app-nav__email d-none d-sm-inline">${escapeHtml(user.email)}</span>
                    <button class="btn btn-sm btn-ghost" id="logoutBtn">Çıkış</button>`
-                : `<a class="btn btn-sm btn-primary" href="login.html">Giriş Yap</a>`
+                : `<a class="btn btn-sm btn-primary" href="/login.html">Giriş Yap</a>`
             }
           </div>
         </div>
       </div>
 
       <div class="app-nav__title-row">
-        <a class="app-nav__brand" href="index.html">Teknoloji Gündem</a>
+        <a class="app-nav__brand" href="/">Teknoloji Gündem</a>
         <span class="app-nav__edition">Yapay Zeka · Girişimler · Yatırım</span>
       </div>
 
       <div class="app-nav__strip">
         <div class="app-nav__strip-inner">
           <nav class="app-nav__sections" id="navSections">
-            ${link('news.html', 'Haberler', 'news')}
+            ${link('/news.html', 'Haberler', 'news')}
           </nav>
           <div class="app-nav__pages">
-            ${link('subscriptions.html', 'Premium', 'subscriptions')}
-            ${user ? link('profile.html', 'Profilim', 'profile') : ''}
-            ${isAdmin ? link('admin.html', 'Admin', 'admin') : ''}
+            ${link('/subscriptions.html', 'Premium', 'subscriptions')}
+            ${user ? link('/profile.html', 'Profilim', 'profile') : ''}
+            ${isAdmin ? link('/admin.html', 'Admin', 'admin') : ''}
           </div>
         </div>
       </div>
@@ -227,7 +274,7 @@ function renderNavbar(activePage) {
         categories
           .map((category) => {
             const isActiveCategory = activeCategoryId === String(category.id);
-            return `<a class="app-nav__link ${isActiveCategory ? 'is-active' : ''}" href="news.html?categoryId=${category.id}">${escapeHtml(category.name)}</a>`;
+            return `<a class="app-nav__link ${isActiveCategory ? 'is-active' : ''}" href="/news.html?categoryId=${category.id}">${escapeHtml(category.name)}</a>`;
           })
           .join('');
     })

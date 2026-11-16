@@ -586,13 +586,13 @@ async function main(): Promise<void> {
     'user_actions',
     'likes',
     'comments',
-    'user_read_news',
     'news_tags',
     'tags',
     'news',
     'subscription_plans',
     'categories',
     'users',
+    'images',
   ];
   console.log(`Temizlenecek tablolar: ${tables.join(', ')}`);
   await dataSource.query(
@@ -625,11 +625,11 @@ async function main(): Promise<void> {
       email: demoUser.email,
       password: DEMO_PASSWORD,
     });
-    await usersService.setProfileImage(
+    await usersService.setProfileImageUrl(
       created.id,
+      demoUser.profileImageUrl,
       created.id,
       UserRole.USER,
-      demoUser.profileImageUrl,
     );
     usersByKey.set(demoUser.key, {
       id: created.id,
@@ -665,14 +665,19 @@ async function main(): Promise<void> {
         tagNames: item.tags,
       },
       author.id,
+      UserRole.USER,
     );
 
-    await newsService.setCoverImage(
+    await newsService.setCoverImageUrl(
       news.id,
+      item.coverImageUrl,
       author.id,
       UserRole.USER,
-      item.coverImageUrl,
     );
+
+    // Yazar admin olmadığı için haber "onay bekliyor" durumunda oluşur;
+    // demo verisi yayında görünsün diye editör onayını burada veriyoruz.
+    await newsService.publish(news.id);
 
     newsRecords.push({ id: news.id, daysAgo: item.daysAgo });
   }
@@ -776,7 +781,11 @@ async function main(): Promise<void> {
       if (!reader) {
         continue;
       }
-      await newsService.findOneAndRecordRead(news.id, reader.id);
+      await newsService.findOneForReader(news.id, {
+        userId: reader.id,
+        email: reader.email,
+        role: UserRole.USER,
+      });
       readCount += 1;
     }
   }

@@ -1,7 +1,11 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ServeStaticModule } from '@nestjs/serve-static';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { join } from 'path';
+import { ClientIpThrottlerGuard } from './common/guards/client-ip-throttler.guard';
+import { ImagesModule } from './images/images.module';
 import { UsersModule } from './users/users.module';
 import { NewsModule } from './news/news.module';
 import { CategoriesModule } from './categories/categories.module';
@@ -47,13 +51,26 @@ import { MarketDataModule } from './market-data/market-data.module';
     TagsModule,
     MailModule,
     MarketDataModule,
+    ImagesModule,
 
-    // Frontend dosyalarını sunar
+    // Genel istek sınırı: aynı IP'den dakikada en fazla 120 API isteği.
+    // Giriş gibi hassas uçlar @Throttle ile kendi daha sıkı sınırlarını koyar.
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+
+    // Frontend dosyalarını sunar. renderPath '/': index.html sadece ana
+    // adrese döner; varsayılan ayar bilinmeyen HER adrese index.html döndüğü
+    // için yanlış yazılmış bir API adresi bile 404 yerine 200 alıyordu.
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'public'),
+      renderPath: '/',
     }),
   ],
   controllers: [],
-  providers: [],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ClientIpThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}

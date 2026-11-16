@@ -904,6 +904,109 @@ body > .container {
   font-weight: 600;
 }
 
+/* ---- Ana sayfa: ikincil haber görseli + en çok okunanlar ---- */
+.secondary-story__cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--bs-border-radius);
+  margin-bottom: var(--space-3);
+}
+
+.most-read {
+  list-style: none;
+  counter-reset: most-read;
+  padding: 0;
+  margin: 0;
+}
+
+.most-read__item {
+  counter-increment: most-read;
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.most-read__item:last-child {
+  border-bottom: none;
+}
+
+/* Sıra numarası: 1, 2, 3... büyük ve renkli */
+.most-read__item::before {
+  content: counter(most-read);
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1;
+  min-width: 1.6rem;
+  background: linear-gradient(180deg, #a78bfa, #22d3ee);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.most-read__title {
+  display: block;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  margin: 0.15rem 0 0.25rem;
+}
+
+/* ---- Haber detay: paylaşım çubuğu ---- */
+.share-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* ---- Haber durumu etiketi (profil) ---- */
+.status-pill {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.status-pill--published {
+  color: var(--color-success);
+  background-color: var(--color-success-soft);
+}
+
+.status-pill--pending {
+  color: var(--color-warning);
+  background-color: var(--color-warning-soft);
+}
+
+.status-pill--rejected {
+  color: var(--color-danger);
+  background-color: var(--color-danger-soft);
+}
+
+/* ---- Admin: onay bekleyen haberler ---- */
+.pending-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.pending-item__info {
+  min-width: 0;
+}
+
+.pending-item__title {
+  display: block;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
 /* =========================================================================
    RESPONSIVE
    ========================================================================= */
@@ -949,5 +1052,10 @@ body > .container {
 
   .article-body__text {
     font-size: 1.02rem;
+  }
+
+  .pending-item {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

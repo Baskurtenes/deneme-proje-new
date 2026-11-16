@@ -12,7 +12,7 @@ npm run start:prod      # run compiled dist/main.js
 npm run lint            # eslint --fix over src, apps, libs, test
 npm run format          # prettier --write over src and test
 
-npm run test            # jest unit tests (none currently exist under src/**/*.spec.ts)
+npm run test            # jest unit tests (src/**/*.spec.ts — mocked repositories, no DB needed)
 npm run test:watch
 npm run test:cov
 npm run test:e2e        # runs test/app.e2e-spec.ts via test/jest-e2e.json
@@ -27,26 +27,33 @@ The app expects a local Postgres instance reachable at `localhost:5432` with use
 
 ## Architecture
 
-This is a NestJS + TypeORM + PostgreSQL REST API. Nine feature modules, each following the same Controller → Service → Entity layering:
+This is a NestJS + TypeORM + PostgreSQL REST API. Feature modules, each following the same Controller → Service → Entity layering:
 
-- `src/users` — user accounts, registration, `/users/me`, read-news list (many-to-many with news)
-- `src/news` — news articles (entity class is `NewsArticle`, table `news`); ownership-aware update/delete, pagination/sort/filter/search on the list endpoint
+- `src/users` — user accounts, registration, `/users/me`, read history, profile photo; listing users is admin-only
+- `src/news` — news articles (entity class is `NewsArticle`, table `news`); editorial workflow (`NewsStatus`: PENDING → PUBLISHED / REJECTED), ownership-aware update/delete, pagination/sort/filter/search, most-read, related news, slug-based `/haber/:slug` page with share-preview meta tags (`news-page.service.ts`)
 - `src/categories` — news categories (one-to-many with news); full CRUD, admin-only writes
-- `src/authentication` — login/logout, JWT issuance, global guards, auth activity log
+- `src/tags` — tags (many-to-many with news, join table `news_tags`)
+- `src/authentication` — login/logout, forgot/reset password, JWT issuance, global guards, auth activity log
 - `src/user-actions` — read/write/like activity log for news (logged synchronously — no queue/Redis is used)
 - `src/likes` — one `Like` per (user, news) pair (`@Unique`), also logs a `LIKE` `UserAction`
 - `src/comments` — comments on news, owner-or-admin delete
 - `src/subscriptions` — subscription plans, payments (currently using the directly injected `MockPaymentProvider`), and premium News access
-- `src/admin-stats` — small admin-only totals (`GET /admin/stats`): user/news/comment/like counts + top-5-liked news
+- `src/admin-stats` — admin-only totals (`GET /admin/stats`) + top-5-liked news (QueryBuilder GROUP BY)
+- `src/images` — uploaded images (news covers, profile photos) stored in PostgreSQL (`bytea`), served by `GET /images/:id`. Render's disk is ephemeral, so nothing is written to disk.
+- `src/mail` — SendGrid email provider (password reset, admin "send news to users")
+- `src/market-data` — USD/EUR/gold rates from external APIs, cached in memory
 
-A static frontend (`public/`, plain HTML/CSS/JS) is served from the same server via `ServeStaticModule` — no separate frontend server or CORS setup.
+A static frontend (`public/`, plain HTML/CSS/JS) is served from the same server via `ServeStaticModule` (`renderPath: '/'`, so unknown paths return 404 instead of index.html). API docs: Swagger at `/api/docs`.
+
+**Response shaping — never return entities with private fields to the public.** Public responses use `toPublicAuthor()` (`src/users/public-author.ts`) for authors/commenters (no email/role), and `NewsService.toResponse()` for news (premium body replaced by an excerpt in lists). Only PUBLISHED news is visible publicly; likes/comments are only allowed on PUBLISHED news.
 
 **Convention: thin controllers, fat services.** Controllers only extract request data (via `@Body`/`@Param`/`@CurrentUser`) and call a single service method. All orchestration (calling into other services, deciding what to log, validating existence of related records) lives in the service layer. When adding a feature, put the logic in the `*.service.ts`, not the controller.
 
 ### Authentication & authorization
 
 - `JwtAuthGuard` and `RolesGuard` (in `src/authentication/guards/`) are registered globally via `APP_GUARD` in `authentication.module.ts`, in that order. This means **every route is protected by default** — there is no need (and no convention) to add `@UseGuards(...)` per-route.
-- `@Public()` (`src/authentication/decorators/public.decorator.ts`) is the only way to exempt a route from JWT checking. Currently only `POST /authentication/login` and `POST /users` (registration) use it.
+- `@Public()` (`src/authentication/decorators/public.decorator.ts`) is the only way to exempt a route from JWT checking (login, registration, password reset, and read-only endpoints such as news/categories/tags/comments lists). On a `@Public()` route a valid token is still decoded into `request.user` (optional auth), an invalid one is ignored.
+- Rate limiting: `ClientIpThrottlerGuard` (global, `src/common/guards/`) — 120 req/min per IP by default, stricter `@Throttle` on login/register/forgot/reset. It tracks the real client IP via Cloudflare's `cf-connecting-ip` header.
 - `@CurrentUser()` / `@CurrentUser('userId')` (`src/authentication/decorators/current-user.decorator.ts`) reads the verified JWT payload off `request.user`, which `JwtAuthGuard` sets. Identity (author id, acting user id, etc.) must always come from this decorator, never from a client-supplied body/param field.
 - `@Roles(UserRole.ADMIN)` + `RolesGuard` gate admin-only endpoints (e.g. category creation, viewing another user's actions). Missing/invalid JWT → 401 (thrown by `JwtAuthGuard`); valid JWT but wrong role → 403 (default NestJS behavior when a guard returns `false`).
 - JWT secret: `process.env.JWT_SECRET ?? 'dev-secret-key'` in `authentication.module.ts`. Logout does **not** invalidate the token (JWT is stateless here) — it only records a log entry.
@@ -64,17 +71,19 @@ These were deliberately split into separate entities/enums/modules because login
 
 `UserActionsService.create()` is never called directly from an HTTP request. `NewsService` calls it internally as a side effect of its own methods:
 
-- `NewsService.findOneAndRecordRead()` → logs `READ` (used by `GET /news/:id`)
+- `NewsService.findOneForReader()` → logs `READ` for logged-in readers of published news (used by `GET /news/:id`)
 - `NewsService.create()` → logs `WRITE` (used by `POST /news`)
 - `LikesService.like()` → logs `LIKE` (used by `POST /news/:id/like`)
 
 `NewsService.findOne()` (plain lookup, no logging) is reused internally by `update()`/`remove()` so those don't accidentally create spurious `READ` log entries — don't log inside `findOne()` itself.
 
-`user-actions` module has no `POST` endpoint; its controller only exposes read endpoints (`GET /user-actions`, `/me`). `NewsModule` imports `UserActionsModule`, `LikesModule` and `CommentsModule` to get access to their services (for logging and for attaching `likeCount`/`commentCount`/`viewCount` to News responses); the reverse dependency does not exist — `LikesService`/`CommentsService` inject the `User`/`NewsArticle` repositories directly rather than depending on `NewsService`, specifically so `NewsModule` can safely import them without a cycle.
+`user-actions` module has no `POST` endpoint; its controller only exposes read endpoints (`GET /user-actions` admin-only, `/me`). `NewsModule` imports `UserActionsModule`, `LikesModule` and `CommentsModule` to get access to their services (for logging and for attaching `likeCount`/`commentCount`/`viewCount` to News responses); the reverse dependency does not exist — `LikesService`/`CommentsService` inject the `User`/`NewsArticle` repositories directly rather than depending on `NewsService`, specifically so `NewsModule` can safely import them without a cycle.
 
 ### Ownership checks (News, Comments)
 
-News `update()`/`remove()` and Comments `remove()` follow the same pattern as `UsersService.update()`: the requesting user's id/role come from `@CurrentUser()`, never from the body/param, and `isOwner || isAdmin` is checked before mutating. Missing/invalid JWT → 401; valid JWT but neither owner nor admin → 403 (`ForbiddenException`).
+News `update()`/`remove()` and Comments `remove()` follow the same pattern as `UsersService.update()`: the requesting user's id/role come from `@CurrentUser()`, never from the body/param, and `isOwner || isAdmin` is checked before mutating. Missing/invalid JWT → 401; valid JWT but neither owner nor admin → 403 (`ForbiddenException`). A non-admin author's edit sends the article back to PENDING review.
+
+Unique columns (news title, user email, category name, plan name) are checked in the service before saving and raise `ConflictException` (409) — otherwise the Postgres unique violation surfaces as a meaningless 500.
 
 ### Database
 
@@ -84,8 +93,7 @@ News `update()`/`remove()` and Comments `remove()` follow the same pattern as `U
 
 ## Project Audit and Phase Workflow
 
-- `TASKS.md` is the source of truth for project progress.
-- Before implementing anything, compare the existing codebase with `TASKS.md`.
+- Before implementing anything, compare the existing codebase with the requested change.
 - Classify every phase as:
   - COMPLETE
   - PARTIAL

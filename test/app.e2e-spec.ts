@@ -39,12 +39,23 @@ describe('AppModule (e2e)', () => {
       .expect(400);
   });
 
-  it('GET /news - token olmadan 401 döner (JwtAuthGuard global)', () => {
-    return request(app.getHttpServer()).get('/news').expect(401);
+  it('GET /news - herkese açık (@Public), token olmadan 200 döner', () => {
+    return request(app.getHttpServer()).get('/news').expect(200);
   });
 
-  it('GET /categories - token olmadan 401 döner', () => {
-    return request(app.getHttpServer()).get('/categories').expect(401);
+  it('POST /news - token olmadan 401 döner (JwtAuthGuard global)', () => {
+    return request(app.getHttpServer())
+      .post('/news')
+      .send({ title: 'x', body: 'y', categoryId: 1 })
+      .expect(401);
+  });
+
+  it('GET /users - token olmadan 401 döner (sadece admin görebilir)', () => {
+    return request(app.getHttpServer()).get('/users').expect(401);
+  });
+
+  it('GET /olmayan-adres - 404 döner (index.html ile 200 değil)', () => {
+    return request(app.getHttpServer()).get('/olmayan-adres').expect(404);
   });
 
   it('POST /users - DTOda olmayan bir alan gönderilirse 400 döner', () => {

@@ -10,16 +10,18 @@ import {
   Post,
 } from '@nestjs/common';
 
+import { ApiTags } from '@nestjs/swagger';
+
 import { CategoriesService } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { Category } from './entities/category.entity';
-import { NewsArticle } from '../news/entities/news.entity';
 
 import { Roles } from '../authentication/decorators/roles.decorator';
 import { Public } from '../authentication/decorators/public.decorator';
 import { UserRole } from '../users/enums/user-role.enum';
 
+@ApiTags('categories')
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) {}
@@ -34,11 +36,6 @@ export class CategoriesController {
   @Post()
   create(@Body() body: CreateCategoryDto): Promise<Category> {
     return this.categoriesService.create(body);
-  }
-
-  @Get(':name/news')
-  findNewsByCategory(@Param('name') name: string): Promise<NewsArticle[]> {
-    return this.categoriesService.findNewsByCategory(name);
   }
 
   @Roles(UserRole.ADMIN)

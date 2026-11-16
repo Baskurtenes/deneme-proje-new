@@ -2,13 +2,13 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { User } from './entities/users.entity';
-import { NewsArticle } from '../news/entities/news.entity';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
 import { UserActionsModule } from '../user-actions/user-actions.module';
+import { ImagesModule } from '../images/images.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, NewsArticle]), UserActionsModule],
+  imports: [TypeOrmModule.forFeature([User]), UserActionsModule, ImagesModule],
   controllers: [UsersController],
   providers: [UsersService],
 })

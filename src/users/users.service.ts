@@ -7,16 +7,15 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
-import { unlink } from 'fs/promises';
-import { basename, join } from 'path';
 
 import { User } from './entities/users.entity';
-import { PROFILE_IMAGE_UPLOAD_DIR } from './profile-image.multer-options';
-import { NewsArticle } from '../news/entities/news.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserRole } from './enums/user-role.enum';
 import { UserActionsService } from '../user-actions/user-actions.service';
+import { ImagesService } from '../images/images.service';
+import { Category } from '../categories/entities/category.entity';
+import { NewsStatus } from '../news/enums/news-status.enum';
 
 export interface CreatedUser {
   id: number;
@@ -25,27 +24,37 @@ export interface CreatedUser {
   email: string;
 }
 
+// Profildeki "Okuduklarım" listesinin bir satırı. Haberin metni bilerek
+// dahil değil: liste sadece başlık ve kategori gösteriyor.
+export interface ReadHistoryItem {
+  id: number;
+  title: string;
+  slug: string | null;
+  category: Category;
+}
+
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User)
     private userRepository: Repository<User>,
 
-    @InjectRepository(NewsArticle)
-    private newsRepository: Repository<NewsArticle>,
-
     private userActionsService: UserActionsService,
+
+    private imagesService: ImagesService,
   ) {}
 
   findAll(): Promise<User[]> {
-    return this.userRepository.find();
+    return this.userRepository.find({ order: { id: 'ASC' } });
   }
 
+  // password kolonu entity'de select: false olduğu için buradan dönen
+  // kullanıcıda şifre hash'i hiçbir zaman bulunmaz.
   async findOne(id: number): Promise<User> {
     const user = await this.userRepository.findOneBy({ id });
 
     if (!user) {
-      throw new NotFoundException('Kullanıcı Bulunamadı');
+      throw new NotFoundException('Kullanıcı bulunamadı');
     }
 
     return user;
@@ -110,83 +119,70 @@ export class UsersService {
     }
 
     this.userRepository.merge(user, updates);
+    await this.userRepository.save(user);
 
-    return this.userRepository.save(user);
-  }
-
-  // Kullanıcının okuduğu haberler listesine yenisini ekler.
-  async addNewsToReadList(userId: number, newsId: number): Promise<User> {
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: { readNews: true },
-    });
-
-    if (!user) {
-      throw new NotFoundException('Kullanıcı Bulunamadı');
-    }
-
-    const news = await this.newsRepository.findOneBy({ id: newsId });
-
-    if (!news) {
-      throw new NotFoundException('Haber Bulunamadı');
-    }
-
-    user.readNews.push(news);
-
-    return this.userRepository.save(user);
-  }
-
-  // Kullanıcının okuduğu haberlerin listesini getirir.
-  async getReadNews(userId: number): Promise<NewsArticle[]> {
-    const user = await this.userRepository.findOne({
-      where: { id: userId },
-      relations: { readNews: true },
-    });
-
-    if (!user) {
-      throw new NotFoundException('Kullanıcı Bulunamadı');
-    }
-
-    return user.readNews;
+    // save() az önce atadığımız şifre hash'ini de içeren nesneyi döner;
+    // cevaba sızmasın diye kullanıcıyı veritabanından temiz şekilde okuyoruz.
+    return this.findOne(id);
   }
 
   // Profildeki "Okuduklarım" bölümü için: her GET /news/:id bir READ kaydı
   // yarattığından aynı haber birden fazla kez görünebilir — burada haber
   // başına sadece en son okuma anı tutularak tekilleştiriliyor (READ kayıtları
   // zaten en yeniden en eskiye sıralı geldiği için ilk görülen = en son okunan).
-  async getReadHistory(userId: number): Promise<NewsArticle[]> {
+  // Sonradan yayından kaldırılan haberler listede gösterilmez.
+  async getReadHistory(userId: number): Promise<ReadHistoryItem[]> {
     const readActions =
       await this.userActionsService.findReadHistoryForUser(userId);
 
     const seenNewsIds = new Set<number>();
-    const history: NewsArticle[] = [];
+    const history: ReadHistoryItem[] = [];
 
-    for (const action of readActions) {
-      if (!seenNewsIds.has(action.news.id)) {
-        seenNewsIds.add(action.news.id);
-        history.push(action.news);
+    for (const { news } of readActions) {
+      if (seenNewsIds.has(news.id) || news.status !== NewsStatus.PUBLISHED) {
+        continue;
       }
+
+      seenNewsIds.add(news.id);
+      history.push({
+        id: news.id,
+        title: news.title,
+        slug: news.slug,
+        category: news.category,
+      });
     }
 
     return history;
   }
 
-  // Dosya yükleme (multipart) veya harici bir link (URL) — ikisi de
-  // profileImageUrl'e yazılıyor, news.service.ts'teki setCoverImage ile aynı mantık.
-  async setProfileImage(
+  async uploadProfileImage(
     id: number,
+    file: Express.Multer.File,
     requestingUserId: number,
     requestingUserRole: UserRole,
-    profileImageUrl: string,
+  ): Promise<User> {
+    const user = await this.findOne(id);
+
+    // Yetki kontrolü dosya kaydedilmeden ÖNCE yapılıyor.
+    this.assertCanModify(user, requestingUserId, requestingUserRole);
+
+    const imageUrl = await this.imagesService.save(file);
+
+    return this.replaceProfileImage(user, imageUrl);
+  }
+
+  // Dosya yerine internette bulunan bir görselin linki.
+  async setProfileImageUrl(
+    id: number,
+    imageUrl: string,
+    requestingUserId: number,
+    requestingUserRole: UserRole,
   ): Promise<User> {
     const user = await this.findOne(id);
 
     this.assertCanModify(user, requestingUserId, requestingUserRole);
 
-    await this.deleteProfileImageFile(user.profileImageUrl);
-    user.profileImageUrl = profileImageUrl;
-
-    return this.userRepository.save(user);
+    return this.replaceProfileImage(user, imageUrl);
   }
 
   async removeProfileImage(
@@ -198,31 +194,24 @@ export class UsersService {
 
     this.assertCanModify(user, requestingUserId, requestingUserRole);
 
-    await this.deleteProfileImageFile(user.profileImageUrl);
+    await this.imagesService.removeByUrl(user.profileImageUrl);
     user.profileImageUrl = null;
 
     return this.userRepository.save(user);
   }
 
-  // Eski profil fotoğrafı değiştirilirken/kaldırılırken diskteki dosyayı da
-  // siler. Harici bir link ise (Google'dan yapıştırılmış bir URL) bizim
-  // diskimizde silinecek bir dosya yok, o yüzden hiç denenmiyor.
-  private async deleteProfileImageFile(
-    profileImageUrl: string | null | undefined,
-  ): Promise<void> {
-    if (!profileImageUrl?.startsWith('/uploads/avatars/')) {
-      return;
-    }
+  private async replaceProfileImage(
+    user: User,
+    imageUrl: string,
+  ): Promise<User> {
+    await this.imagesService.removeByUrl(user.profileImageUrl);
+    user.profileImageUrl = imageUrl;
 
-    try {
-      await unlink(join(PROFILE_IMAGE_UPLOAD_DIR, basename(profileImageUrl)));
-    } catch {
-      // dosya zaten yoksa veya silinemiyorsa akışı bozma
-    }
+    return this.userRepository.save(user);
   }
 
-  // update()/setProfileImage()/removeProfileImage() aynı "kendisi veya ADMIN"
-  // kuralını kullandığı için tek bir yerde tutuluyor.
+  // update() ve profil fotoğrafı işlemleri aynı "kendisi veya ADMIN" kuralını
+  // kullandığı için tek bir yerde tutuluyor.
   private assertCanModify(
     user: User,
     requestingUserId: number,

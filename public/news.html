@@ -97,7 +97,7 @@
             ${cover}
             <span class="category-badge d-block">${escapeHtml(news.category?.name ?? '-')}</span>
             <h2 class="news-preview__title">
-              <a class="text-reset" href="news-detail.html?id=${news.id}">${escapeHtml(news.title)}</a>
+              <a class="text-reset" href="${newsUrl(news)}">${escapeHtml(news.title)}</a>
               ${news.isPremium ? '<span class="premium-badge ms-2">⚡ Premium</span>' : ''}
             </h2>
             <p class="news-body-preview mb-2">${escapeHtml(news.body.slice(0, 140))}...</p>
@@ -109,7 +109,7 @@
             <p class="news-meta">
               <span>${escapeHtml(news.author?.firstName ?? '?')} ${escapeHtml(news.author?.lastName ?? '')}</span>
               <span>·</span>
-              <span>${formatDate(news.createdAt)}</span>
+              <span>${timeAgo(news.createdAt)}</span>
               <span>·</span>
               <span>${estimateReadingTime(news.body)}</span>
               <span>·</span>

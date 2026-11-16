@@ -12,19 +12,22 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link href="css/style.css" rel="stylesheet" />
+    <!-- Bu sayfa /haber/<slug> adresinden de sunulduğu için dosya yolları
+         mutlak (/css/...); göreli olsaydı /haber/css/... aranırdı. -->
+    <link href="/css/style.css" rel="stylesheet" />
   </head>
   <body>
     <div id="navbar"></div>
 
     <div class="container width-article">
-      <a href="news.html" class="news-meta mb-3 d-inline-block">← Haberlere dön</a>
+      <a href="/news.html" class="news-meta mb-3 d-inline-block">← Haberlere dön</a>
 
       <div id="errorBox" class="alert alert-danger d-none"></div>
       <div id="premiumBox" class="alert alert-warning d-none">
         Bu haber Teknoloji Gündem Premium üyelerine özeldir.
-        <a href="subscriptions.html">Devamını okumak için premium'a geç.</a>
+        <a href="/subscriptions.html">Devamını okumak için premium'a geç.</a>
       </div>
+      <div id="statusBox" class="alert d-none"></div>
 
       <article id="content" class="article-body d-none">
         <img id="coverImage" class="article-cover d-none" alt="" />
@@ -72,10 +75,18 @@
           </div>
           <div id="likeGuestPrompt" class="news-meta d-none">
             (<span id="likeCountGuest">0</span> beğeni) ·
-            <a href="login.html">Beğenmek için giriş yap</a>
+            <a href="/login.html">Beğenmek için giriş yap</a>
           </div>
 
           <a href="#commentsSection" class="news-meta ms-auto">💬 <span id="commentCount">0</span> yorum</a>
+        </div>
+
+        <div id="shareBar" class="share-bar d-none">
+          <span class="news-meta">Paylaş:</span>
+          <a id="shareWhatsapp" class="btn btn-sm btn-ghost" target="_blank" rel="noopener">WhatsApp</a>
+          <a id="shareX" class="btn btn-sm btn-ghost" target="_blank" rel="noopener">X</a>
+          <a id="shareLinkedin" class="btn btn-sm btn-ghost" target="_blank" rel="noopener">LinkedIn</a>
+          <button id="copyLinkBtn" class="btn btn-sm btn-ghost" type="button">Linki kopyala</button>
         </div>
       </article>
 
@@ -98,20 +109,28 @@
           <button class="btn btn-primary btn-sm" type="submit">Yorum Yap</button>
         </form>
         <p id="commentGuestPrompt" class="news-meta d-none">
-          <a href="login.html">Yorum yapmak için giriş yap</a>
+          <a href="/login.html">Yorum yapmak için giriş yap</a>
         </p>
 
         <div id="commentsList"></div>
       </div>
     </div>
 
-    <script src="js/api.js"></script>
+    <script src="/js/api.js"></script>
     <script>
       // Misafirler de haberi okuyabilir; beğenme ve yorum yazma sadece giriş
       // yapmış kullanıcılara açık (aşağıda ilgili alanlar toggle ediliyor).
       renderNavbar('news');
 
-      const newsId = new URLSearchParams(window.location.search).get('id');
+      // Haber id'si iki yoldan gelebilir:
+      //   /haber/erken-asama-girisimler-6   → slug'ın sonundaki sayı
+      //   /news-detail.html?id=6            → eski tip link
+      function readNewsIdFromUrl() {
+        const slugMatch = window.location.pathname.match(/^\/haber\/.*-(\d+)$/);
+        return slugMatch ? slugMatch[1] : new URLSearchParams(window.location.search).get('id');
+      }
+
+      const newsId = readNewsIdFromUrl();
       const currentUser = getCurrentUser();
       let liked = false;
 
@@ -120,9 +139,63 @@
       document.getElementById('commentForm').classList.toggle('d-none', !isLoggedIn());
       document.getElementById('commentGuestPrompt').classList.toggle('d-none', isLoggedIn());
 
+      function showStatusBox(news) {
+        const box = document.getElementById('statusBox');
+        const messages = {
+          pending: ['alert-info', 'Bu haber editör onayı bekliyor; onaylanınca yayına çıkacak. Şu an sadece sen (ve editörler) görebilirsin.'],
+          rejected: ['alert-warning', 'Bu haber editör tarafından reddedildi. Düzenleyip kaydedersen tekrar onaya gönderilir.'],
+        };
+        const message = messages[news.status];
+
+        box.className = `alert ${message ? message[0] : ''} ${message ? '' : 'd-none'}`;
+        box.textContent = message ? message[1] : '';
+      }
+
+      function setupShareBar(news) {
+        const isPublished = news.status === 'published';
+        document.getElementById('shareBar').classList.toggle('d-none', !isPublished);
+
+        if (!isPublished) {
+          return;
+        }
+
+        const url = `${window.location.origin}${newsUrl(news)}`;
+        const text = encodeURIComponent(news.title);
+        const encodedUrl = encodeURIComponent(url);
+
+        document.getElementById('shareWhatsapp').href = `https://wa.me/?text=${text}%20${encodedUrl}`;
+        document.getElementById('shareX').href = `https://x.com/intent/post?text=${text}&url=${encodedUrl}`;
+        document.getElementById('shareLinkedin').href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`;
+        document.getElementById('copyLinkBtn').onclick = async () => {
+          await navigator.clipboard.writeText(url);
+          document.getElementById('copyLinkBtn').textContent = 'Kopyalandı ✓';
+        };
+      }
+
       async function loadNews() {
+        if (!newsId) {
+          showError('errorBox', 'Haber bulunamadı');
+          return;
+        }
+
         try {
           const news = await apiFetch(`/news/${newsId}`);
+
+          // Eski tip linkle (?id=) gelindiyse adres çubuğunu okunabilir
+          // /haber/... adresine çeviriyoruz (sayfa yeniden yüklenmez).
+          if (news.slug && !window.location.pathname.startsWith('/haber/')) {
+            history.replaceState(null, '', newsUrl(news));
+          }
+
+          document.title = `${news.title} · Teknoloji Gündem`;
+          showStatusBox(news);
+          setupShareBar(news);
+
+          // Yayında olmayan haber beğenilemez/yorumlanamaz (backend de izin vermez).
+          const isPublished = news.status === 'published';
+          document.getElementById('likeActions').classList.toggle('d-none', !isLoggedIn() || !isPublished);
+          document.getElementById('likeGuestPrompt').classList.toggle('d-none', isLoggedIn() || !isPublished);
+          document.getElementById('commentForm').classList.toggle('d-none', !isLoggedIn() || !isPublished);
 
           const coverEl = document.getElementById('coverImage');
           if (news.coverImageUrl) {
@@ -158,7 +231,7 @@
 
           if (isOwner || isAdmin) {
             document.getElementById('ownerActions').classList.remove('d-none');
-            document.getElementById('editBtn').href = `news-create.html?id=${news.id}`;
+            document.getElementById('editBtn').href = `/news-create.html?id=${news.id}`;
             document.getElementById('removeCoverBtn').classList.toggle('d-none', !news.coverImageUrl);
           }
 
@@ -186,7 +259,7 @@
           document.getElementById('relatedList').innerHTML = related
             .map(
               (news) => `
-                <a href="news-detail.html?id=${news.id}" class="list-story text-reset">
+                <a href="${newsUrl(news)}" class="list-story text-reset">
                   <span class="category-badge list-story__category">${escapeHtml(news.category?.name ?? '-')}</span>
                   <span class="list-story__title">${escapeHtml(news.title)}</span>
                   <span class="news-meta list-story__meta">${formatDate(news.createdAt)}</span>
@@ -207,7 +280,7 @@
 
         try {
           await apiFetch(`/news/${newsId}`, { method: 'DELETE' });
-          window.location.href = 'news.html';
+          window.location.href = '/news.html';
         } catch (error) {
           showError('errorBox', error);
         }
@@ -286,10 +359,9 @@
 
       document.getElementById('likeBtn').addEventListener('click', async () => {
         try {
-          await apiFetch(`/news/${newsId}/like`, { method: 'POST' });
+          const result = await apiFetch(`/news/${newsId}/like`, { method: 'POST' });
           document.getElementById('likeResult').textContent = 'Beğendin!';
-          document.getElementById('likeCount').textContent =
-            Number(document.getElementById('likeCount').textContent) + 1;
+          document.getElementById('likeCount').textContent = result.likeCount;
           setLikedUi(true);
         } catch (error) {
           if (error.message.includes('zaten')) {

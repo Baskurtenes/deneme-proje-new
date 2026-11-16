@@ -31,6 +31,12 @@
       <h2 class="section-title mb-4">Genel İstatistikler</h2>
       <div class="row g-3 mb-5" id="statsCards"></div>
 
+      <h2 class="section-title mb-2">Onay Bekleyen Haberler</h2>
+      <p class="form-text-hint mb-3">
+        Yazarların gönderdiği haberler burada onay bekler; onaylanana kadar sitede görünmez.
+      </p>
+      <div class="mb-5" id="pendingList"></div>
+
       <h2 class="section-title mb-4">En Çok Beğenilenler</h2>
       <div class="mb-5" id="topLikedList"></div>
 
@@ -117,7 +123,7 @@
 
       function statCard(label, value) {
         return `
-          <div class="col-md-3 col-6">
+          <div class="col-md col-6">
             <div class="stat-card">
               <div class="stat-card__value">${value}</div>
               <div class="stat-card__label">${label}</div>
@@ -133,6 +139,7 @@
           document.getElementById('statsCards').innerHTML = [
             statCard('Toplam Kullanıcı', stats.totalUsers),
             statCard('Toplam Haber', stats.totalNews),
+            statCard('Onay Bekleyen', stats.pendingNews),
             statCard('Toplam Yorum', stats.totalComments),
             statCard('Toplam Beğeni', stats.totalLikes),
           ].join('');
@@ -150,6 +157,59 @@
                     `,
                   )
                   .join('');
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      }
+
+      // Editör onayı: yazarların gönderdiği haberler burada yayına alınır
+      // ya da reddedilir. "İncele" linki haberin tam halini yeni sekmede açar.
+      async function loadPending() {
+        const container = document.getElementById('pendingList');
+
+        try {
+          const pending = await apiFetch('/news/pending');
+
+          container.innerHTML =
+            pending.length === 0
+              ? '<div class="state-box py-3"><span class="state-icon">✅</span>Onay bekleyen haber yok.</div>'
+              : pending
+                  .map(
+                    (news) => `
+                      <div class="pending-item">
+                        <div class="pending-item__info">
+                          <span class="category-badge d-block">${escapeHtml(news.category?.name ?? '-')}</span>
+                          <a href="${newsUrl(news)}" target="_blank" class="pending-item__title">${escapeHtml(news.title)}</a>
+                          <span class="news-meta d-block">
+                            ${escapeHtml(news.author.firstName)} ${escapeHtml(news.author.lastName)} · ${timeAgo(news.createdAt)}
+                            ${news.isPremium ? ' · ⚡ Premium' : ''}
+                          </span>
+                        </div>
+                        <div class="d-flex gap-2 flex-shrink-0">
+                          <button class="btn btn-sm btn-primary" data-publish-id="${news.id}">Yayınla</button>
+                          <button class="btn btn-sm btn-outline-danger" data-reject-id="${news.id}">Reddet</button>
+                        </div>
+                      </div>
+                    `,
+                  )
+                  .join('');
+
+          container.querySelectorAll('[data-publish-id]').forEach((button) => {
+            button.addEventListener('click', () => decide(button.dataset.publishId, 'publish'));
+          });
+          container.querySelectorAll('[data-reject-id]').forEach((button) => {
+            button.addEventListener('click', () => decide(button.dataset.rejectId, 'reject'));
+          });
+        } catch (error) {
+          showError('errorBox', error);
+        }
+      }
+
+      async function decide(newsId, action) {
+        try {
+          await apiFetch(`/news/${newsId}/${action}`, { method: 'PATCH' });
+          loadPending();
+          loadStats();
         } catch (error) {
           showError('errorBox', error);
         }
@@ -341,6 +401,7 @@
       }
 
       loadStats();
+      loadPending();
       loadCategories();
       loadUsers();
       loadMailForm();

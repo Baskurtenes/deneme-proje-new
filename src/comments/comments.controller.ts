@@ -9,13 +9,15 @@ import {
   Post,
 } from '@nestjs/common';
 
-import { CommentsService } from './comments.service';
+import { ApiTags } from '@nestjs/swagger';
+
+import { CommentResponse, CommentsService } from './comments.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { Comment } from './entities/comment.entity';
 import { CurrentUser } from '../authentication/decorators/current-user.decorator';
 import { Public } from '../authentication/decorators/public.decorator';
 import { UserRole } from '../users/enums/user-role.enum';
 
+@ApiTags('comments')
 @Controller()
 export class CommentsController {
   constructor(private commentsService: CommentsService) {}
@@ -25,7 +27,7 @@ export class CommentsController {
     @Param('newsId', ParseIntPipe) newsId: number,
     @Body() body: CreateCommentDto,
     @CurrentUser('userId') userId: number,
-  ): Promise<Comment> {
+  ): Promise<CommentResponse> {
     return this.commentsService.create(newsId, userId, body);
   }
 
@@ -33,7 +35,7 @@ export class CommentsController {
   @Get('news/:newsId/comments')
   findForNews(
     @Param('newsId', ParseIntPipe) newsId: number,
-  ): Promise<Comment[]> {
+  ): Promise<CommentResponse[]> {
     return this.commentsService.findForNews(newsId);
   }
 

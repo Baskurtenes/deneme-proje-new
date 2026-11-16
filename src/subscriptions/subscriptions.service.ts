@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -33,7 +37,13 @@ export class SubscriptionsService {
     return this.planRepository.find({ where: { isActive: true } });
   }
 
-  createPlan(body: CreatePlanDto): Promise<SubscriptionPlan> {
+  async createPlan(body: CreatePlanDto): Promise<SubscriptionPlan> {
+    const existing = await this.planRepository.findOneBy({ name: body.name });
+
+    if (existing) {
+      throw new ConflictException('Bu isimde bir plan zaten var');
+    }
+
     const plan = this.planRepository.create({
       name: body.name,
       price: body.price.toFixed(2),

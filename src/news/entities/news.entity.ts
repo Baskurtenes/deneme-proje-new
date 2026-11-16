@@ -11,6 +11,7 @@ import {
 import { User } from '../../users/entities/users.entity';
 import { Category } from '../../categories/entities/category.entity';
 import { Tag } from '../../tags/entities/tag.entity';
+import { NewsStatus } from '../enums/news-status.enum';
 
 @Entity('news')
 export class NewsArticle {
@@ -20,14 +21,17 @@ export class NewsArticle {
   @Column({ unique: true })
   title!: string;
 
+  // Okunabilir link parçası: /haber/<slug>. Başlıktan + id'den üretilir ve
+  // başlık sonradan değişse de aynı kalır (paylaşılan linkler bozulmasın).
+  // nullable sadece eski kayıtlar için; NewsService açılışta onları doldurur.
+  @Column({ type: 'varchar', unique: true, nullable: true })
+  slug!: string | null;
+
   @Column()
   body!: string;
 
   @ManyToOne(() => User, (user) => user.writtenNews)
   author!: User;
-
-  @ManyToMany(() => User, (user) => user.readNews)
-  readers!: User[];
 
   @ManyToOne(() => Category, (category) => category.news)
   category!: Category;
@@ -35,9 +39,14 @@ export class NewsArticle {
   @Column({ default: false })
   isPremium!: boolean;
 
-  // public/uploads/news/ altında saklanan dosyanın göreli yolu (örn.
-  // "/uploads/news/xyz.jpg"). ServeStaticModule zaten public/ kökünü
-  // sunduğu için ayrı bir dosya-servis mekanizması gerekmiyor.
+  // Varsayılan PUBLISHED: bu kolon eklendiğinde mevcut haberler yayında
+  // kalsın diye. Yeni haberlerin durumu her zaman NewsService'te açıkça
+  // belirleniyor (yazar admin değilse PENDING).
+  @Column({ type: 'enum', enum: NewsStatus, default: NewsStatus.PUBLISHED })
+  status!: NewsStatus;
+
+  // Yüklenen bir görsel için "/images/<id>", yapıştırılan bir link için o
+  // linkin kendisi.
   @Column({ nullable: true, type: 'varchar' })
   coverImageUrl?: string | null;
 

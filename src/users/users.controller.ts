@@ -13,21 +13,27 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { CreatedUser, UsersService } from './users.service';
+import { ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+
+import { CreatedUser, ReadHistoryItem, UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { SetProfileImageUrlDto } from './dto/set-profile-image-url.dto';
 import { User } from './entities/users.entity';
-import { NewsArticle } from '../news/entities/news.entity';
 import { Public } from '../authentication/decorators/public.decorator';
+import { Roles } from '../authentication/decorators/roles.decorator';
 import { CurrentUser } from '../authentication/decorators/current-user.decorator';
 import { UserRole } from './enums/user-role.enum';
-import { profileImageMulterOptions } from './profile-image.multer-options';
+import { imageUploadOptions } from '../images/image-upload.options';
 
+@ApiTags('users')
 @Controller('users')
 export class UsersController {
   constructor(private usersService: UsersService) {}
 
+  // Tüm kullanıcıların e-postaları sadece admin paneline açık.
+  @Roles(UserRole.ADMIN)
   @Get()
   findAll(): Promise<User[]> {
     return this.usersService.findAll();
@@ -54,16 +60,20 @@ export class UsersController {
   @Get('me/read-history')
   getReadHistory(
     @CurrentUser('userId') userId: number,
-  ): Promise<NewsArticle[]> {
+  ): Promise<ReadHistoryItem[]> {
     return this.usersService.getReadHistory(userId);
   }
 
+  @Roles(UserRole.ADMIN)
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number): Promise<User> {
     return this.usersService.findOne(id);
   }
 
+  // Kayıt. Aynı IP'den dakikada en fazla 5 kayıt denemesi (toplu sahte hesap
+  // açılmasına karşı).
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post()
   create(@Body() body: CreateUserDto): Promise<CreatedUser> {
     return this.usersService.create(body);
@@ -79,21 +89,8 @@ export class UsersController {
     return this.usersService.update(id, body, currentUserId, currentUserRole);
   }
 
-  @Post('me/read/:newsId')
-  addNewsToReadList(
-    @CurrentUser('userId') userId: number,
-    @Param('newsId', ParseIntPipe) newsId: number,
-  ): Promise<User> {
-    return this.usersService.addNewsToReadList(userId, newsId);
-  }
-
-  @Get('me/read-news-list')
-  getReadNews(@CurrentUser('userId') userId: number): Promise<NewsArticle[]> {
-    return this.usersService.getReadNews(userId);
-  }
-
   @Post(':id/profile-image')
-  @UseInterceptors(FileInterceptor('image', profileImageMulterOptions))
+  @UseInterceptors(FileInterceptor('image', imageUploadOptions))
   uploadProfileImage(
     @Param('id', ParseIntPipe) id: number,
     @UploadedFile() file: Express.Multer.File | undefined,
@@ -104,16 +101,10 @@ export class UsersController {
       throw new BadRequestException('Görsel dosyası gönderilmedi');
     }
 
-    return this.usersService.setProfileImage(
-      id,
-      userId,
-      role,
-      `/uploads/avatars/${file.filename}`,
-    );
+    return this.usersService.uploadProfileImage(id, file, userId, role);
   }
 
-  // Dosya yüklemenin alternatifi: internette bulunan bir görselin linkini
-  // doğrudan profil fotoğrafı olarak kaydetmek.
+  // Dosya yüklemenin alternatifi: internette bulunan bir görselin linki.
   @Patch(':id/profile-image-url')
   setProfileImageUrl(
     @Param('id', ParseIntPipe) id: number,
@@ -121,7 +112,7 @@ export class UsersController {
     @CurrentUser('userId') userId: number,
     @CurrentUser('role') role: UserRole,
   ): Promise<User> {
-    return this.usersService.setProfileImage(id, userId, role, body.url);
+    return this.usersService.setProfileImageUrl(id, body.url, userId, role);
   }
 
   @HttpCode(204)

@@ -34,11 +34,20 @@
 
         <div id="secondaryStories" class="row g-4"></div>
 
-        <div class="d-flex justify-content-between align-items-baseline mt-5 mb-4">
-          <h2 class="section-title">Son Haberler</h2>
-          <a href="news.html" class="news-meta">Tüm haberler →</a>
+        <div class="row g-4 mt-4">
+          <div class="col-lg-8">
+            <div class="d-flex justify-content-between align-items-baseline mb-4">
+              <h2 class="section-title">Son Haberler</h2>
+              <a href="/news.html" class="news-meta">Tüm haberler →</a>
+            </div>
+            <div id="latestList"></div>
+          </div>
+
+          <aside id="mostReadSection" class="col-lg-4 d-none">
+            <h2 class="section-title mb-4">Haftanın En Çok Okunanları</h2>
+            <ol id="mostReadList" class="most-read"></ol>
+          </aside>
         </div>
-        <div id="latestList"></div>
       </div>
 
       <div id="guestPrompt" class="d-none pb-5 mt-5 pt-4 mb-4 border-top" style="max-width: 520px">
@@ -68,7 +77,7 @@
         return `
           <span>${escapeHtml(news.author?.firstName ?? '?')} ${escapeHtml(news.author?.lastName ?? '')}</span>
           <span>·</span>
-          <span>${formatDate(news.createdAt)}</span>
+          <span>${timeAgo(news.createdAt)}</span>
         `;
       }
 
@@ -85,7 +94,7 @@
             ${coverImage(news, 'lead-story__cover')}
             <span class="category-badge d-block mb-2">${escapeHtml(news.category?.name ?? '-')}</span>
             <h2 class="lead-story__title">
-              <a href="news-detail.html?id=${news.id}">${escapeHtml(news.title)}</a>
+              <a href="${newsUrl(news)}">${escapeHtml(news.title)}</a>
               ${premiumMark(news)}
             </h2>
             <p class="lead-story__excerpt">${escapeHtml(articleExcerpt(news, 200))}</p>
@@ -97,7 +106,8 @@
       function secondaryItem(news) {
         return `
           <div class="col-md-4">
-            <a href="news-detail.html?id=${news.id}" class="secondary-story text-reset">
+            <a href="${newsUrl(news)}" class="secondary-story text-reset">
+              ${coverImage(news, 'secondary-story__cover')}
               <span class="category-badge d-block mb-2">${escapeHtml(news.category?.name ?? '-')}</span>
               <h3 class="secondary-story__title">${escapeHtml(news.title)}${premiumMark(news)}</h3>
               <p class="news-meta">${metaLine(news)}</p>
@@ -108,12 +118,40 @@
 
       function listItem(news) {
         return `
-          <a href="news-detail.html?id=${news.id}" class="list-story text-reset">
+          <a href="${newsUrl(news)}" class="list-story text-reset">
             <span class="category-badge list-story__category">${escapeHtml(news.category?.name ?? '-')}</span>
             <span class="list-story__title">${escapeHtml(news.title)}${premiumMark(news)}</span>
-            <span class="news-meta list-story__meta">${formatDate(news.createdAt)}</span>
+            <span class="news-meta list-story__meta">${timeAgo(news.createdAt)}</span>
           </a>
         `;
+      }
+
+      // Son 7 günün en çok okunan haberleri; hiç okunma yoksa bölüm gizli kalır.
+      async function loadMostRead() {
+        try {
+          const items = await apiFetch('/news/most-read?limit=5&days=7');
+
+          if (items.length === 0) {
+            return;
+          }
+
+          document.getElementById('mostReadList').innerHTML = items
+            .map(
+              (item) => `
+                <li class="most-read__item">
+                  <a href="${newsUrl(item)}" class="text-reset">
+                    <span class="category-badge d-block">${escapeHtml(item.category?.name ?? '-')}</span>
+                    <span class="most-read__title">${escapeHtml(item.title)}${premiumMark(item)}</span>
+                    <span class="news-meta d-block">👁 ${item.readCount} okunma</span>
+                  </a>
+                </li>
+              `,
+            )
+            .join('');
+          document.getElementById('mostReadSection').classList.remove('d-none');
+        } catch {
+          // İkincil bir bölüm — yüklenemezse ana akışı bozmaz.
+        }
       }
 
       async function loadHome() {
@@ -164,6 +202,7 @@
       // Sadece beğeni/yorum/haber oluşturma gibi işlemler giriş gerektirir,
       // bu yüzden guestPrompt sadece o kısayolları hatırlatan küçük bir not.
       loadHome();
+      loadMostRead();
       loadMarketTicker();
 
       if (!isLoggedIn()) {

@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 
 import { SubscriptionsService } from './subscriptions.service';
 import { CreatePlanDto } from './dto/create-plan.dto';
@@ -10,6 +11,7 @@ import { CurrentUser } from '../authentication/decorators/current-user.decorator
 import { Roles } from '../authentication/decorators/roles.decorator';
 import { UserRole } from '../users/enums/user-role.enum';
 
+@ApiTags('subscriptions')
 @Controller('subscriptions')
 export class SubscriptionsController {
   constructor(private subscriptionsService: SubscriptionsService) {}

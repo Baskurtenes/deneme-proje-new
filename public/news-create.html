@@ -80,6 +80,11 @@
         document.getElementById('pageTitle').textContent = 'Haberi Düzenle';
         document.getElementById('submitBtn').textContent = 'Güncelle';
         document.getElementById('editNotice').classList.remove('d-none');
+
+        if (getCurrentUser()?.role !== 'admin') {
+          document.getElementById('editNotice').textContent +=
+            ' Kaydettiğin değişiklikler editör onayından sonra yayına girer.';
+        }
         document.getElementById('categoryField').classList.add('d-none');
         document.getElementById('premiumField').classList.add('d-none');
         document.getElementById('categorySelect').required = false;
@@ -185,7 +190,7 @@
 
         try {
           if (isEditMode) {
-            await apiFetch(`/news/${newsId}`, {
+            const updated = await apiFetch(`/news/${newsId}`, {
               method: 'PATCH',
               body: JSON.stringify({
                 title: formData.get('title'),
@@ -194,7 +199,7 @@
               }),
             });
             await applyCoverImageIfProvided(newsId);
-            window.location.href = `news-detail.html?id=${newsId}`;
+            window.location.href = newsUrl(updated);
             return;
           }
 
@@ -209,7 +214,9 @@
             }),
           });
           await applyCoverImageIfProvided(news.id);
-          window.location.href = `news-detail.html?id=${news.id}`;
+          // Admin olmayan yazarın haberi "onay bekliyor" olarak oluşur; detay
+          // sayfası bunu yazara bir bilgi kutusuyla gösterir.
+          window.location.href = newsUrl(news);
         } catch (error) {
           showError('errorBox', error);
         }

@@ -1,11 +1,4 @@
-import {
-  Entity,
-  Column,
-  PrimaryGeneratedColumn,
-  OneToMany,
-  ManyToMany,
-  JoinTable,
-} from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, OneToMany } from 'typeorm';
 
 import { NewsArticle } from '../../news/entities/news.entity';
 import { UserRole } from '../enums/user-role.enum';
@@ -50,12 +43,4 @@ export class User {
 
   @OneToMany(() => NewsArticle, (newsArticle) => newsArticle.author)
   writtenNews!: NewsArticle[];
-
-  @ManyToMany(() => NewsArticle, (newsArticle) => newsArticle.readers)
-  @JoinTable({
-    name: 'user_read_news',
-  })
-  // Kullanıcının kaydettiği/okuduğu haber listesi. Haberin toplam viewCount'u
-  // bundan değil, her okumayı kaydeden UserAction kayıtlarından hesaplanır.
-  readNews!: NewsArticle[];
 }
