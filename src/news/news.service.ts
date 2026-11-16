@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -229,6 +230,8 @@ export class NewsService {
       throw new NotFoundException('Kategori bulunamadı');
     }
 
+    await this.assertTitleAvailable(body.title);
+
     const tags = body.tagNames
       ? await this.tagsService.findOrCreateMany(body.tagNames)
       : [];
@@ -269,6 +272,10 @@ export class NewsService {
     );
 
     const { tagNames, ...newsFields } = body;
+
+    if (newsFields.title && newsFields.title !== news.title) {
+      await this.assertTitleAvailable(newsFields.title);
+    }
 
     this.newsRepository.merge(news, newsFields);
 
@@ -354,6 +361,16 @@ export class NewsService {
       await unlink(join(COVER_IMAGE_UPLOAD_DIR, basename(coverImageUrl)));
     } catch {
       // dosya zaten yoksa veya silinemiyorsa akışı bozma
+    }
+  }
+
+  // title kolonu unique; kontrol edilmezse çakışma PostgreSQL'de patlar ve
+  // kullanıcıya anlamsız bir 500 döner. Burada 409 ile anlamlı mesaj veriyoruz.
+  private async assertTitleAvailable(title: string): Promise<void> {
+    const existing = await this.newsRepository.findOneBy({ title });
+
+    if (existing) {
+      throw new ConflictException('Bu başlıkla bir haber zaten var');
     }
   }
 

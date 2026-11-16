@@ -401,6 +401,21 @@ body > .container {
   color: var(--color-text-subtle);
 }
 
+/* Bootstrap dosya seç butonunu açık renk zeminle çiziyor; koyu temada yazı
+   okunmuyordu. Butonu temaya uygun koyu zemin + açık yazıya çeviriyoruz. */
+.form-control::file-selector-button {
+  margin: -0.55rem 0.85rem -0.55rem -0.85rem;
+  padding: 0.55rem 0.85rem;
+  background-color: var(--color-border);
+  color: var(--color-text);
+  border: 0;
+  border-inline-end: 1px solid var(--color-border-strong);
+}
+
+.form-control:hover:not(:disabled):not([readonly])::file-selector-button {
+  background-color: var(--color-border-strong);
+}
+
 .form-text-hint {
   color: var(--color-text-subtle);
   font-size: 0.8rem;
