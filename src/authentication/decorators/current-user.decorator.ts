@@ -11,7 +11,6 @@ export const CurrentUser = createParamDecorator(
 
     const user = request.user;
 
-    // @CurrentUser() tüm payload'ı, @CurrentUser('userId') tek alanı verir.
     if (data) {
       return user?.[data];
     }

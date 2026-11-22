@@ -11,6 +11,8 @@ import type { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
 
+type RequestWithUser = Request & { user?: JwtPayload };
+
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
@@ -19,36 +21,54 @@ export class JwtAuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isPublic = this.isPublicRoute(context);
+
+    const request = context.switchToHttp().getRequest<RequestWithUser>();
+
+    const authorization = request.headers.authorization;
+
+    if (isPublic) {
+      await this.attachUserIfTokenIsValid(request, authorization);
+
+      return true;
+    }
+
+    request.user = await this.verifyTokenOrThrow(authorization);
+
+    return true;
+  }
+
+  private isPublicRoute(context: ExecutionContext): boolean {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
 
-    const request = context
-      .switchToHttp()
-      .getRequest<Request & { user?: JwtPayload }>();
+    return Boolean(isPublic);
+  }
 
-    const authorization = request.headers.authorization;
+  private async attachUserIfTokenIsValid(
+    request: RequestWithUser,
+    authorization: string | undefined,
+  ): Promise<void> {
+    const hasBearerToken = authorization?.startsWith('Bearer ');
 
-    if (isPublic) {
-      // Herkese açık bir route'ta token yoksa misafir olarak devam eder;
-      // token varsa (ör. giriş yapmış bir kullanıcı haber okuyorsa) yine de
-      // decode edilir ki request.user dolsun (okuma logu, kişiselleştirme vb.
-      // çalışmaya devam etsin). Geçersiz/süresi dolmuş token public route'ta
-      // hataya değil, sessizce misafir davranışına düşer.
-      if (authorization?.startsWith('Bearer ')) {
-        try {
-          request.user = await this.jwtService.verifyAsync<JwtPayload>(
-            authorization.split(' ')[1],
-          );
-        } catch {
-          // misafir gibi devam et
-        }
-      }
-
-      return true;
+    if (!authorization || !hasBearerToken) {
+      return;
     }
 
+    const token = authorization.split(' ')[1];
+
+    try {
+      request.user = await this.jwtService.verifyAsync<JwtPayload>(token);
+    } catch {
+      return;
+    }
+  }
+
+  private async verifyTokenOrThrow(
+    authorization: string | undefined,
+  ): Promise<JwtPayload> {
     if (!authorization) {
       throw new UnauthorizedException('Access token bulunamadı');
     }
@@ -60,15 +80,11 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-
-      request.user = payload;
+      return await this.jwtService.verifyAsync<JwtPayload>(token);
     } catch {
       throw new UnauthorizedException(
         'Geçersiz veya süresi dolmuş access token',
       );
     }
-
-    return true;
   }
 }

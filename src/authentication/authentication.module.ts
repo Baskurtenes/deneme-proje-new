@@ -30,8 +30,6 @@ import { RolesGuard } from './guards/roles.guard';
   providers: [
     AuthenticationService,
 
-    // APP_GUARD sayesinde her controller'a ayrı ayrı @UseGuards eklemiyoruz.
-    // Önce JWT kullanıcıyı doğrular, sonra RolesGuard gerekiyorsa rolü kontrol eder.
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
