@@ -21,9 +21,6 @@ import { MarketDataModule } from './market-data/market-data.module';
 
 @Module({
   imports: [
-    // Lokalde .env yoksa bu değerler aynen eskisi gibi çalışır (localhost
-    // Postgres container'ı). Canlıda bu değerler gerçek veritabanı
-    // bilgilerini içeren environment variable'lardan gelir.
     TypeOrmModule.forRoot({
       type: 'postgres',
       host: process.env.DB_HOST ?? 'localhost',
@@ -33,8 +30,6 @@ import { MarketDataModule } from './market-data/market-data.module';
       database: process.env.DB_NAME ?? 'deneme_proje_new',
       autoLoadEntities: true,
       synchronize: true,
-      // Neon gibi bulut Postgres sağlayıcıları SSL zorunlu kılıyor; lokal
-      // Postgres container'ında SSL yok, bu yüzden varsayılan false.
       ssl:
         process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
     }),
@@ -53,13 +48,8 @@ import { MarketDataModule } from './market-data/market-data.module';
     MarketDataModule,
     ImagesModule,
 
-    // Genel istek sınırı: aynı IP'den dakikada en fazla 120 API isteği.
-    // Giriş gibi hassas uçlar @Throttle ile kendi daha sıkı sınırlarını koyar.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
 
-    // Frontend dosyalarını sunar. renderPath '/': index.html sadece ana
-    // adrese döner; varsayılan ayar bilinmeyen HER adrese index.html döndüğü
-    // için yanlış yazılmış bir API adresi bile 404 yerine 200 alıyordu.
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'public'),
       renderPath: '/',
