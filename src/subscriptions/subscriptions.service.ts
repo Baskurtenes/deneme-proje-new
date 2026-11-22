@@ -84,8 +84,6 @@ export class SubscriptionsService {
     return subscription.status === SubscriptionStatus.ACTIVE;
   }
 
-  // Frontend yalnızca planı seçer. Ödemenin başarılı olup olmadığına her zaman
-  // backend'deki provider karar verir; frontend'den success bilgisi alınmaz.
   async purchasePlan(userId: number, planId: number): Promise<Payment> {
     const user = await this.userRepository.findOneBy({ id: userId });
 
@@ -104,22 +102,34 @@ export class SubscriptionsService {
 
     const chargeResult = await this.paymentProvider.charge(Number(plan.price));
 
+    let paymentStatus = PaymentStatus.FAILED;
+
+    if (chargeResult.success) {
+      paymentStatus = PaymentStatus.SUCCEEDED;
+    }
+
     const payment = this.paymentRepository.create({
       user,
       plan,
-      status: chargeResult.success
-        ? PaymentStatus.SUCCEEDED
-        : PaymentStatus.FAILED,
+      status: paymentStatus,
       providerReference: chargeResult.reference,
     });
 
-    // Önce ödeme denemesini kaydediyoruz. Başarısız ödemede abonelik oluşmaz.
     const savedPayment = await this.paymentRepository.save(payment);
 
     if (!chargeResult.success) {
       return savedPayment;
     }
 
+    await this.createActiveSubscription(user, plan);
+
+    return savedPayment;
+  }
+
+  private async createActiveSubscription(
+    user: User,
+    plan: SubscriptionPlan,
+  ): Promise<void> {
     const startDate = new Date();
     const endDate = new Date(startDate);
     endDate.setDate(endDate.getDate() + plan.durationInDays);
@@ -133,7 +143,5 @@ export class SubscriptionsService {
     });
 
     await this.userSubscriptionRepository.save(subscription);
-
-    return savedPayment;
   }
 }

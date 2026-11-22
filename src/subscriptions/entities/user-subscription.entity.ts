@@ -10,7 +10,6 @@ import { User } from '../../users/entities/users.entity';
 import { SubscriptionPlan } from './subscription-plan.entity';
 import { SubscriptionStatus } from '../enums/subscription-status.enum';
 
-// Kullanıcının aldığı abonelikler (başarılı olanlar)
 @Entity('user_subscriptions')
 export class UserSubscription {
   @PrimaryGeneratedColumn()

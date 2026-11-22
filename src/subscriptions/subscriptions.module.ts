@@ -19,8 +19,6 @@ import { MockPaymentProvider } from './providers/mock-payment.provider';
     ]),
   ],
   controllers: [SubscriptionsController],
-  // Bu projede tek ödeme sağlayıcısı olduğu için class'ı doğrudan inject etmek
-  // string token + interface kullanımından daha kolay takip edilir.
   providers: [SubscriptionsService, MockPaymentProvider],
   exports: [SubscriptionsService],
 })

@@ -1,6 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
-// Satın alınabilecek abonelik planları
 @Entity('subscription_plans')
 export class SubscriptionPlan {
   @PrimaryGeneratedColumn()

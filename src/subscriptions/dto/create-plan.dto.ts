@@ -7,7 +7,6 @@ import {
   Min,
 } from 'class-validator';
 
-// ADMIN plan oluşturma formatı.
 export class CreatePlanDto {
   @IsNotEmpty()
   @IsString()
