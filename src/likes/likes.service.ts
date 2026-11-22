@@ -32,10 +32,7 @@ export class LikesService {
     private userActionsService: UserActionsService,
   ) {}
 
-  // Cevap olarak sadece güncel beğeni sayısını döner: Like nesnesi haberin
-  // tamamını (premium metni dahil) içerdiği için olduğu gibi dönülmüyor.
   async like(newsId: number, userId: number): Promise<LikeResult> {
-    // Sadece yayındaki haberler beğenilebilir.
     const news = await this.newsRepository.findOneBy({
       id: newsId,
       status: NewsStatus.PUBLISHED,
@@ -51,9 +48,7 @@ export class LikesService {
       throw new NotFoundException('Kullanıcı bulunamadı');
     }
 
-    const existingLike = await this.likeRepository.findOne({
-      where: { user: { id: userId }, news: { id: newsId } },
-    });
+    const existingLike = await this.findLike(newsId, userId);
 
     if (existingLike) {
       throw new ConflictException('Bu haberi zaten beğendiniz');
@@ -68,9 +63,7 @@ export class LikesService {
   }
 
   async unlike(newsId: number, userId: number): Promise<void> {
-    const existingLike = await this.likeRepository.findOne({
-      where: { user: { id: userId }, news: { id: newsId } },
-    });
+    const existingLike = await this.findLike(newsId, userId);
 
     if (!existingLike) {
       throw new NotFoundException('Bu haberi beğenmemişsiniz');
@@ -81,5 +74,11 @@ export class LikesService {
 
   countForNews(newsId: number): Promise<number> {
     return this.likeRepository.count({ where: { news: { id: newsId } } });
+  }
+
+  private findLike(newsId: number, userId: number): Promise<Like | null> {
+    return this.likeRepository.findOne({
+      where: { user: { id: userId }, news: { id: newsId } },
+    });
   }
 }
