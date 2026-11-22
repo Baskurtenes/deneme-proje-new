@@ -24,8 +24,6 @@ export interface CreatedUser {
   email: string;
 }
 
-// Profildeki "Okuduklarım" listesinin bir satırı. Haberin metni bilerek
-// dahil değil: liste sadece başlık ve kategori gösteriyor.
 export interface ReadHistoryItem {
   id: number;
   title: string;
@@ -48,8 +46,6 @@ export class UsersService {
     return this.userRepository.find({ order: { id: 'ASC' } });
   }
 
-  // password kolonu entity'de select: false olduğu için buradan dönen
-  // kullanıcıda şifre hash'i hiçbir zaman bulunmaz.
   async findOne(id: number): Promise<User> {
     const user = await this.userRepository.findOneBy({ id });
 
@@ -61,15 +57,9 @@ export class UsersService {
   }
 
   async create(body: CreateUserDto): Promise<CreatedUser> {
-    const existingUser = await this.userRepository.findOneBy({
-      email: body.email,
-    });
+    await this.assertEmailAvailable(body.email);
 
-    if (existingUser) {
-      throw new ConflictException('Bu e-posta adresi zaten kullanılıyor');
-    }
-
-    const hashedPassword = await bcrypt.hash(body.password, 10);
+    const hashedPassword = await this.hashPassword(body.password);
 
     const user = this.userRepository.create({
       firstName: body.firstName,
@@ -88,8 +78,6 @@ export class UsersService {
     };
   }
 
-  // Kullanıcının bilgilerini günceller.
-  // Normal bir kullanıcı sadece kendi hesabını güncelleyebilir, ADMIN herkesi güncelleyebilir.
   async update(
     id: number,
     body: UpdateUserDto,
@@ -100,37 +88,24 @@ export class UsersService {
 
     this.assertCanModify(user, requestingUserId, requestingUserRole);
 
-    if (body.email && body.email !== user.email) {
-      const existingUser = await this.userRepository.findOneBy({
-        email: body.email,
-      });
+    const newEmail = body.email;
 
-      if (existingUser) {
-        throw new ConflictException('Bu e-posta adresi zaten kullanılıyor');
-      }
+    if (newEmail && newEmail !== user.email) {
+      await this.assertEmailAvailable(newEmail);
     }
 
-    // Controller'dan gelen DTO'yu değiştirmek yerine bir kopya üzerinde
-    // çalışıyoruz. Böylece metodun dışarıdan görünmeyen bir yan etkisi olmaz.
     const updates: UpdateUserDto = { ...body };
 
     if (updates.password) {
-      updates.password = await bcrypt.hash(updates.password, 10);
+      updates.password = await this.hashPassword(updates.password);
     }
 
     this.userRepository.merge(user, updates);
     await this.userRepository.save(user);
 
-    // save() az önce atadığımız şifre hash'ini de içeren nesneyi döner;
-    // cevaba sızmasın diye kullanıcıyı veritabanından temiz şekilde okuyoruz.
     return this.findOne(id);
   }
 
-  // Profildeki "Okuduklarım" bölümü için: her GET /news/:id bir READ kaydı
-  // yarattığından aynı haber birden fazla kez görünebilir — burada haber
-  // başına sadece en son okuma anı tutularak tekilleştiriliyor (READ kayıtları
-  // zaten en yeniden en eskiye sıralı geldiği için ilk görülen = en son okunan).
-  // Sonradan yayından kaldırılan haberler listede gösterilmez.
   async getReadHistory(userId: number): Promise<ReadHistoryItem[]> {
     const readActions =
       await this.userActionsService.findReadHistoryForUser(userId);
@@ -138,8 +113,13 @@ export class UsersService {
     const seenNewsIds = new Set<number>();
     const history: ReadHistoryItem[] = [];
 
-    for (const { news } of readActions) {
-      if (seenNewsIds.has(news.id) || news.status !== NewsStatus.PUBLISHED) {
+    for (const readAction of readActions) {
+      const news = readAction.news;
+
+      const alreadyAdded = seenNewsIds.has(news.id);
+      const isPublished = news.status === NewsStatus.PUBLISHED;
+
+      if (alreadyAdded || !isPublished) {
         continue;
       }
 
@@ -163,7 +143,6 @@ export class UsersService {
   ): Promise<User> {
     const user = await this.findOne(id);
 
-    // Yetki kontrolü dosya kaydedilmeden ÖNCE yapılıyor.
     this.assertCanModify(user, requestingUserId, requestingUserRole);
 
     const imageUrl = await this.imagesService.save(file);
@@ -171,7 +150,6 @@ export class UsersService {
     return this.replaceProfileImage(user, imageUrl);
   }
 
-  // Dosya yerine internette bulunan bir görselin linki.
   async setProfileImageUrl(
     id: number,
     imageUrl: string,
@@ -210,8 +188,18 @@ export class UsersService {
     return this.userRepository.save(user);
   }
 
-  // update() ve profil fotoğrafı işlemleri aynı "kendisi veya ADMIN" kuralını
-  // kullandığı için tek bir yerde tutuluyor.
+  private async assertEmailAvailable(email: string): Promise<void> {
+    const existingUser = await this.userRepository.findOneBy({ email });
+
+    if (existingUser) {
+      throw new ConflictException('Bu e-posta adresi zaten kullanılıyor');
+    }
+  }
+
+  private hashPassword(password: string): Promise<string> {
+    return bcrypt.hash(password, 10);
+  }
+
   private assertCanModify(
     user: User,
     requestingUserId: number,

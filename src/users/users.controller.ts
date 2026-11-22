@@ -32,15 +32,12 @@ import { imageUploadOptions } from '../images/image-upload.options';
 export class UsersController {
   constructor(private usersService: UsersService) {}
 
-  // Tüm kullanıcıların e-postaları sadece admin paneline açık.
   @Roles(UserRole.ADMIN)
   @Get()
   findAll(): Promise<User[]> {
     return this.usersService.findAll();
   }
 
-  // Dikkat: 'me' route'ları ':id' route'larından ÖNCE tanımlanmalı,
-  // yoksa ':id' route'u "me" kelimesini bir id gibi yakalar.
   @Get('me')
   findMe(@CurrentUser('userId') userId: number): Promise<User> {
     return this.usersService.findOne(userId);
@@ -55,8 +52,6 @@ export class UsersController {
     return this.usersService.update(userId, body, userId, role);
   }
 
-  // Sadece kullanıcının kendi geçmişi — userId her zaman token'dan gelir,
-  // başka bir kullanıcının okuma geçmişini görecek bir endpoint yok.
   @Get('me/read-history')
   getReadHistory(
     @CurrentUser('userId') userId: number,
@@ -70,8 +65,6 @@ export class UsersController {
     return this.usersService.findOne(id);
   }
 
-  // Kayıt. Aynı IP'den dakikada en fazla 5 kayıt denemesi (toplu sahte hesap
-  // açılmasına karşı).
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post()
@@ -104,7 +97,6 @@ export class UsersController {
     return this.usersService.uploadProfileImage(id, file, userId, role);
   }
 
-  // Dosya yüklemenin alternatifi: internette bulunan bir görselin linki.
   @Patch(':id/profile-image-url')
   setProfileImageUrl(
     @Param('id', ParseIntPipe) id: number,
