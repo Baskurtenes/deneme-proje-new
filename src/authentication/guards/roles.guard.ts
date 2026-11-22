@@ -12,8 +12,6 @@ export class RolesGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    // @Roles(...) decorator'ının route üzerine yazdığı metadata'yı okur.
-    // Route'ta rol belirtilmemişse yalnızca giriş yapmış olmak yeterlidir.
     const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(
       ROLES_KEY,
       [context.getHandler(), context.getClass()],

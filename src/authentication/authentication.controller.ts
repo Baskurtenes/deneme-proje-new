@@ -9,9 +9,6 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 
-// Giriş ve şifre uçlarında genel sınırdan çok daha sıkı bir istek sınırı var:
-// aynı IP'den dakikada birkaç deneme. Böylece şifre tahmin etmeye çalışan
-// (brute force) biri ya da birine sürekli mail yağdırmak isteyen biri durur.
 @ApiTags('authentication')
 @Controller('authentication')
 export class AuthenticationController {

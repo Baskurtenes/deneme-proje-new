@@ -10,7 +10,6 @@ import { User } from '../../users/entities/users.entity';
 import { SubscriptionPlan } from './subscription-plan.entity';
 import { PaymentStatus } from '../enums/payment-status.enum';
 
-// Satın alma denemelerinin saklandığı yer.
 @Entity('payments')
 export class Payment {
   @PrimaryGeneratedColumn()

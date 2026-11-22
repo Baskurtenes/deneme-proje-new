@@ -5,9 +5,6 @@ import { memoryStorage } from 'multer';
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
-// Kapak görseli ve profil fotoğrafı yüklemelerinin ortak ayarları. Dosya
-// diske yazılmaz, bellekte tutulur (file.buffer) ve ImagesService onu
-// veritabanına kaydeder.
 export const imageUploadOptions: MulterOptions = {
   storage: memoryStorage(),
   limits: { fileSize: MAX_FILE_SIZE_BYTES },

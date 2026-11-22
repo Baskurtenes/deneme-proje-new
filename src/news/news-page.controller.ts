@@ -4,7 +4,6 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import { NewsPageService } from './news-page.service';
 import { Public } from '../authentication/decorators/public.decorator';
 
-// JSON değil HTML sayfası döndüğü için API dokümantasyonunda gösterilmiyor.
 @ApiExcludeController()
 @Controller('haber')
 export class NewsPageController {

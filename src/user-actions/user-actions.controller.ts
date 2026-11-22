@@ -12,7 +12,6 @@ import { UserRole } from '../users/enums/user-role.enum';
 export class UserActionsController {
   constructor(private userActionsService: UserActionsService) {}
 
-  // Tüm kullanıcıların aktivite geçmişi sadece admin'e açık.
   @Roles(UserRole.ADMIN)
   @Get()
   findAll(): Promise<UserAction[]> {

@@ -16,8 +16,10 @@ import { AuthActivity } from './entities/auth-activity.entity';
 import { AuthActionType } from './enums/auth-action-type.enum';
 import { SendgridEmailProvider } from '../mail/providers/sendgrid-email.provider';
 
-// Şifre sıfırlama linki bu süre boyunca geçerli.
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+
+const FORGOT_PASSWORD_MESSAGE =
+  'E-posta adresin kayıtlıysa, şifre sıfırlama linki gönderildi.';
 
 @Injectable()
 export class AuthenticationService {
@@ -79,49 +81,25 @@ export class AuthenticationService {
     };
   }
 
-  // Güvenlik: kullanıcı kayıtlı olsun ya da olmasın hep aynı genel mesajı
-  // döneriz — aksi halde cevaptan hangi e-postaların sistemde olduğu anlaşılır
-  // (user enumeration). Token veritabanında hash'lenmiş halde tutulur, mailde
-  // giden linkte ise hash'lenmemiş orijinal token olur.
   async forgotPassword(email: string): Promise<{ message: string }> {
     const user = await this.userRepository.findOneBy({ email });
 
-    if (user) {
-      const rawToken = randomBytes(32).toString('hex');
-      const hashedToken = createHash('sha256').update(rawToken).digest('hex');
-      const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
-
-      await this.userRepository.update(user.id, {
-        passwordResetToken: hashedToken,
-        passwordResetExpiresAt: expiresAt,
-      });
-
-      const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
-      const resetLink = `${appUrl}/reset-password.html?token=${rawToken}`;
-
-      try {
-        await this.sendgridEmailProvider.send(
-          user.email,
-          'Teknoloji Gündem - Şifre Sıfırlama',
-          `Şifreni sıfırlamak için aşağıdaki linke tıkla (30 dakika geçerlidir):\n\n${resetLink}\n\nBu isteği sen yapmadıysan bu maili yok sayabilirsin.`,
-        );
-      } catch (error) {
-        // Mail servisi geçici olarak çökse bile kullanıcıya aynı genel mesajı
-        // döneriz — sadece sunucu loguna yazılır.
-        this.logger.error('Şifre sıfırlama maili gönderilemedi', error);
-      }
+    if (!user) {
+      return { message: FORGOT_PASSWORD_MESSAGE };
     }
 
-    return {
-      message: 'E-posta adresin kayıtlıysa, şifre sıfırlama linki gönderildi.',
-    };
+    const rawToken = await this.saveNewResetToken(user.id);
+
+    await this.sendResetMail(user.email, rawToken);
+
+    return { message: FORGOT_PASSWORD_MESSAGE };
   }
 
   async resetPassword(
     token: string,
     newPassword: string,
   ): Promise<{ message: string }> {
-    const hashedToken = createHash('sha256').update(token).digest('hex');
+    const hashedToken = this.hashResetToken(token);
 
     const user = await this.userRepository.findOne({
       where: { passwordResetToken: hashedToken },
@@ -132,11 +110,7 @@ export class AuthenticationService {
       },
     });
 
-    if (
-      !user ||
-      !user.passwordResetExpiresAt ||
-      user.passwordResetExpiresAt < new Date()
-    ) {
+    if (!user || this.isResetTokenExpired(user.passwordResetExpiresAt)) {
       throw new BadRequestException('Link geçersiz veya süresi dolmuş');
     }
 
@@ -149,6 +123,46 @@ export class AuthenticationService {
     });
 
     return { message: 'Şifren başarıyla güncellendi' };
+  }
+
+  private async saveNewResetToken(userId: number): Promise<string> {
+    const rawToken = randomBytes(32).toString('hex');
+    const hashedToken = this.hashResetToken(rawToken);
+    const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+
+    await this.userRepository.update(userId, {
+      passwordResetToken: hashedToken,
+      passwordResetExpiresAt: expiresAt,
+    });
+
+    return rawToken;
+  }
+
+  private async sendResetMail(email: string, rawToken: string): Promise<void> {
+    const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
+    const resetLink = `${appUrl}/reset-password.html?token=${rawToken}`;
+
+    try {
+      await this.sendgridEmailProvider.send(
+        email,
+        'Teknoloji Gündem - Şifre Sıfırlama',
+        `Şifreni sıfırlamak için aşağıdaki linke tıkla (30 dakika geçerlidir):\n\n${resetLink}\n\nBu isteği sen yapmadıysan bu maili yok sayabilirsin.`,
+      );
+    } catch (error) {
+      this.logger.error('Şifre sıfırlama maili gönderilemedi', error);
+    }
+  }
+
+  private hashResetToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private isResetTokenExpired(expiresAt: Date | null | undefined): boolean {
+    if (!expiresAt) {
+      return true;
+    }
+
+    return expiresAt < new Date();
   }
 
   private async recordAuthActivity(

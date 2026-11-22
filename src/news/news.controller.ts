@@ -38,9 +38,6 @@ import { imageUploadOptions } from '../images/image-upload.options';
 export class NewsController {
   constructor(private newsService: NewsService) {}
 
-  // NOT: 'most-read', 'mine', 'pending' gibi sabit yollar ':id'den ÖNCE
-  // tanımlanmalı; yoksa ':id' route'u "mine" kelimesini bir id sanar.
-
   @Public()
   @Get()
   findAll(
@@ -81,8 +78,6 @@ export class NewsController {
     return this.newsService.findPending();
   }
 
-  // Herkese açık ama token varsa okunur: yazar/admin onay bekleyen haberini
-  // görebilsin, okuma kaydı tutulabilsin, premium erişimi kontrol edilsin.
   @Public()
   @Get(':id')
   findOne(
@@ -154,7 +149,6 @@ export class NewsController {
     return this.newsService.uploadCoverImage(id, file, userId, role);
   }
 
-  // Dosya yüklemenin alternatifi: internette bulunan bir görselin linki.
   @Patch(':id/cover-image-url')
   setCoverImageUrl(
     @Param('id', ParseIntPipe) id: number,

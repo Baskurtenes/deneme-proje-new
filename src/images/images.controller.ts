@@ -17,8 +17,6 @@ import { Public } from '../authentication/decorators/public.decorator';
 export class ImagesController {
   constructor(private imagesService: ImagesService) {}
 
-  // Bir sayfada çok sayıda görsel olabildiği için istek sınırına dahil
-  // edilmiyor. Görsel hiç değişmediğinden tarayıcı uzun süre önbellekte tutar.
   @Public()
   @SkipThrottle()
   @Get(':id')

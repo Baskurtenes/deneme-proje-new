@@ -15,9 +15,6 @@ export class TagsService {
     return this.tagRepository.find({ order: { name: 'ASC' } });
   }
 
-  // Haber oluştururken/güncellerken gönderilen etiket adlarını alır; zaten
-  // varsa mevcut Tag'i kullanır, yoksa yenisini oluşturur. Böylece admin'in
-  // önceden "kategori gibi" etiket oluşturması gerekmez.
   async findOrCreateMany(names: string[]): Promise<Tag[]> {
     const tags: Tag[] = [];
 
@@ -49,46 +46,35 @@ export class TagsService {
     });
   }
 
-  // Bir haberle en az bir etiketi ortak olan diğer haberlerin id'lerini döner
-  // (kendisi hariç). "Benzer haberler" önerisinde kullanılıyor.
   async findRelatedNewsIds(newsId: number): Promise<number[]> {
     const tags = await this.tagRepository.find({
       where: { news: { id: newsId } },
       relations: { news: true },
     });
 
-    const relatedIds = new Set<number>();
+    const newsIds = collectNewsIds(tags);
 
-    for (const tag of tags) {
-      for (const news of tag.news) {
-        if (news.id !== newsId) {
-          relatedIds.add(news.id);
-        }
-      }
-    }
-
-    return [...relatedIds];
+    return newsIds.filter((id) => id !== newsId);
   }
 
-  // Arama kelimesiyle eşleşen etiketlere sahip haberlerin id'lerini döner.
-  // NewsService.findAll() bunu, title/body aramasına ek bir OR koşulu olarak
-  // kullanıyor. Pagination'lı ana sorguda tags'i join etmek (ManyToMany +
-  // take/skip) satırları çoğaltıp yanlış sonuç verebileceği için, bu arama
-  // bilerek ayrı ve basit bir ön-sorgu olarak tutuluyor.
   async findNewsIdsMatching(search: string): Promise<number[]> {
     const matchingTags = await this.tagRepository.find({
       where: { name: ILike(`%${search}%`) },
       relations: { news: true },
     });
 
-    const newsIds = new Set<number>();
-
-    for (const tag of matchingTags) {
-      for (const news of tag.news) {
-        newsIds.add(news.id);
-      }
-    }
-
-    return [...newsIds];
+    return collectNewsIds(matchingTags);
   }
+}
+
+function collectNewsIds(tags: Tag[]): number[] {
+  const uniqueNewsIds = new Set<number>();
+
+  for (const tag of tags) {
+    for (const news of tag.news) {
+      uniqueNewsIds.add(news.id);
+    }
+  }
+
+  return Array.from(uniqueNewsIds);
 }

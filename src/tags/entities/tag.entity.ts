@@ -10,7 +10,6 @@ export class Tag {
   @Column({ unique: true })
   name!: string;
 
-  // Inverse side — join table (news_tags) NewsArticle tarafında tanımlı.
   @ManyToMany(() => NewsArticle, (news) => news.tags)
   news!: NewsArticle[];
 }
