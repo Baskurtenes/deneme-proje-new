@@ -58,8 +58,6 @@ export class UserActionsService {
     });
   }
 
-  // Haberin sadece kimliği ve başlığı seçiliyor: kullanıcı abone değilken
-  // beğendiği bir premium haberin metni bu liste üzerinden sızmasın.
   findActionsOfUser(userId: number): Promise<UserAction[]> {
     return this.userActionRepository.find({
       where: { user: { id: userId } },
@@ -80,12 +78,6 @@ export class UserActionsService {
     });
   }
 
-  // "En çok okunanlar" için: `since` tarihinden bu yana yayındaki her haberin
-  // kaç kez okunduğunu sayar, en çok okunandan başlayarak `limit` kadar döner.
-  // SQL karşılığı kabaca:
-  //   SELECT news.id, COUNT(action.id) FROM user_actions action
-  //   JOIN news ON ... WHERE actionType = 'read' AND createdAt >= :since
-  //   GROUP BY news.id ORDER BY COUNT DESC LIMIT :limit
   async countReadsSince(since: Date, limit: number): Promise<NewsReadCount[]> {
     const rows = await this.userActionRepository
       .createQueryBuilder('action')
@@ -100,17 +92,12 @@ export class UserActionsService {
       .limit(limit)
       .getRawMany<{ newsId: number; readCount: string }>();
 
-    // PostgreSQL COUNT sonucunu metin olarak döndürdüğü için sayıya çeviriyoruz.
     return rows.map((row) => ({
       newsId: Number(row.newsId),
       readCount: Number(row.readCount),
     }));
   }
 
-  // Kullanıcının okuma geçmişi için: en yeni okunan en üstte olacak şekilde
-  // tüm READ kayıtlarını döner. Aynı haberi birden fazla kez okumuş olabilir
-  // (her GET /news/:id bir READ kaydı yaratır) — tekilleştirme UsersService
-  // tarafında yapılıyor.
   findReadHistoryForUser(userId: number): Promise<UserAction[]> {
     return this.userActionRepository.find({
       where: { user: { id: userId }, actionType: ActionType.READ },
