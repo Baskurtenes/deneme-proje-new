@@ -14,7 +14,6 @@ import { NewsStatus } from '../news/enums/news-status.enum';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { UserRole } from '../users/enums/user-role.enum';
 
-// API'nin döndüğü yorum şekli: yorum sahibinin sadece herkese açık bilgileri.
 export interface CommentResponse {
   id: number;
   content: string;
@@ -40,7 +39,6 @@ export class CommentsService {
     userId: number,
     body: CreateCommentDto,
   ): Promise<CommentResponse> {
-    // Sadece yayındaki haberlere yorum yapılabilir.
     const news = await this.newsRepository.findOneBy({
       id: newsId,
       status: NewsStatus.PUBLISHED,
@@ -65,7 +63,6 @@ export class CommentsService {
     return toCommentResponse(await this.commentRepository.save(comment));
   }
 
-  // Yayında olmayan bir haberin yorumları boş liste olarak döner.
   async findForNews(newsId: number): Promise<CommentResponse[]> {
     const comments = await this.commentRepository.find({
       where: { news: { id: newsId, status: NewsStatus.PUBLISHED } },
