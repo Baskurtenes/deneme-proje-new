@@ -9,7 +9,6 @@ import { ImagesController } from './images.controller';
   imports: [TypeOrmModule.forFeature([Image])],
   controllers: [ImagesController],
   providers: [ImagesService],
-  // News ve Users modülleri kapak/profil görsellerini kaydetmek için kullanıyor.
   exports: [ImagesService],
 })
 export class ImagesModule {}

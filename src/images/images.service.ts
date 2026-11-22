@@ -13,8 +13,6 @@ export class ImagesService {
     private imageRepository: Repository<Image>,
   ) {}
 
-  // Yüklenen dosyayı kaydeder ve tarayıcının görseli çekeceği adresi döner
-  // (ör. "/images/3f2c...").
   async save(file: Express.Multer.File): Promise<string> {
     const image = await this.imageRepository.save(
       this.imageRepository.create({
@@ -36,9 +34,6 @@ export class ImagesService {
     return image;
   }
 
-  // Bir görsel değiştirilirken/kaldırılırken eskisini siler. Adres bizim
-  // sakladığımız bir görsele ait değilse (ör. internetten yapıştırılmış bir
-  // link) silinecek bir şey yoktur.
   async removeByUrl(url: string | null | undefined): Promise<void> {
     if (!url?.startsWith(IMAGE_URL_PREFIX)) {
       return;
