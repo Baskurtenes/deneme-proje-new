@@ -35,8 +35,9 @@ import { ImagesService } from '../images/images.service';
 import { UserRole } from '../users/enums/user-role.enum';
 import { JwtPayload } from '../authentication/interfaces/jwt-payload.interface';
 
-// Listelerde premium haberin metni yerine gösterilen önizlemenin uzunluğu.
 const PREMIUM_PREVIEW_LENGTH = 200;
+
+const RELATED_NEWS_LIMIT = 4;
 
 export interface FindAllNewsOptions {
   page?: number;
@@ -47,8 +48,6 @@ export interface FindAllNewsOptions {
   search?: string;
 }
 
-// API'nin döndüğü haber şekli. Entity'yi olduğu gibi dönmek yerine bu şekle
-// çeviriyoruz ki yazarın e-postası gibi alanlar dışarı sızmasın.
 export interface NewsResponse {
   id: number;
   title: string;
@@ -108,8 +107,6 @@ export class NewsService implements OnModuleInit {
     private imagesService: ImagesService,
   ) {}
 
-  // slug kolonu sonradan eklendi; uygulama açılırken slug'ı olmayan eski
-  // haberlere bir kerelik slug üretiyoruz.
   async onModuleInit(): Promise<void> {
     const newsWithoutSlug = await this.newsRepository.find({
       where: { slug: IsNull() },
@@ -120,47 +117,20 @@ export class NewsService implements OnModuleInit {
     }
   }
 
-  // Herkese açık liste: sadece yayındaki haberler.
   async findAll(options: FindAllNewsOptions): Promise<PaginatedNews> {
-    const page = options.page && options.page > 0 ? options.page : 1;
-    const limit = options.limit && options.limit > 0 ? options.limit : 10;
+    const page = positiveOrDefault(options.page, 1);
+    const limit = positiveOrDefault(options.limit, 10);
 
-    const baseWhere: FindOptionsWhere<NewsArticle> = {
-      status: NewsStatus.PUBLISHED,
-    };
-
-    if (options.categoryId) {
-      baseWhere.category = { id: options.categoryId };
-    }
-
-    if (options.authorId) {
-      baseWhere.author = { id: options.authorId };
-    }
+    const filters = this.buildListFilters(options);
 
     let where: FindOptionsWhere<NewsArticle> | FindOptionsWhere<NewsArticle>[] =
-      baseWhere;
+      filters;
 
     if (options.search) {
-      // Etiket adı eşleşmesi ayrı, küçük bir ön-sorguyla bulunuyor; tags'i
-      // doğrudan bu (sayfalanmış) sorguya join etmek ManyToMany + take/skip
-      // yüzünden satırları çoğaltıp yanlış sonuç verebilirdi.
-      const tagNewsIds = await this.tagsService.findNewsIdsMatching(
-        options.search,
-      );
-
-      // where bir dizi olunca TypeORM bunları OR ile birleştirir.
-      where = [
-        { ...baseWhere, title: ILike(`%${options.search}%`) },
-        { ...baseWhere, body: ILike(`%${options.search}%`) },
-        ...(tagNewsIds.length > 0
-          ? [{ ...baseWhere, id: In(tagNewsIds) }]
-          : []),
-      ];
+      where = await this.buildSearchConditions(filters, options.search);
     }
 
-    const order: FindOptionsOrder<NewsArticle> = {
-      createdAt: options.sort === 'oldest' ? 'ASC' : 'DESC',
-    };
+    const order = this.buildListOrder(options.sort);
 
     const [newsList, total] = await this.newsRepository.findAndCount({
       where,
@@ -183,7 +153,53 @@ export class NewsService implements OnModuleInit {
     };
   }
 
-  // Yazarın kendi haberleri — onay bekleyen ve reddedilenler dahil.
+  private buildListFilters(
+    options: FindAllNewsOptions,
+  ): FindOptionsWhere<NewsArticle> {
+    const filters: FindOptionsWhere<NewsArticle> = {
+      status: NewsStatus.PUBLISHED,
+    };
+
+    if (options.categoryId) {
+      filters.category = { id: options.categoryId };
+    }
+
+    if (options.authorId) {
+      filters.author = { id: options.authorId };
+    }
+
+    return filters;
+  }
+
+  private async buildSearchConditions(
+    filters: FindOptionsWhere<NewsArticle>,
+    search: string,
+  ): Promise<FindOptionsWhere<NewsArticle>[]> {
+    const newsIdsWithMatchingTag =
+      await this.tagsService.findNewsIdsMatching(search);
+
+    const conditions: FindOptionsWhere<NewsArticle>[] = [
+      { ...filters, title: ILike(`%${search}%`) },
+      { ...filters, body: ILike(`%${search}%`) },
+    ];
+
+    if (newsIdsWithMatchingTag.length > 0) {
+      conditions.push({ ...filters, id: In(newsIdsWithMatchingTag) });
+    }
+
+    return conditions;
+  }
+
+  private buildListOrder(
+    sort: FindAllNewsOptions['sort'],
+  ): FindOptionsOrder<NewsArticle> {
+    if (sort === 'oldest') {
+      return { createdAt: 'ASC' };
+    }
+
+    return { createdAt: 'DESC' };
+  }
+
   async findMine(authorId: number): Promise<NewsResponse[]> {
     const newsList = await this.newsRepository.find({
       where: { author: { id: authorId } },
@@ -194,7 +210,6 @@ export class NewsService implements OnModuleInit {
     return Promise.all(newsList.map((news) => this.toResponse(news)));
   }
 
-  // Editör (admin) paneli için: onay bekleyen haberler, en eskisi önce.
   async findPending(): Promise<NewsResponse[]> {
     const newsList = await this.newsRepository.find({
       where: { status: NewsStatus.PENDING },
@@ -205,47 +220,51 @@ export class NewsService implements OnModuleInit {
     return Promise.all(newsList.map((news) => this.toResponse(news)));
   }
 
-  // Son `days` gün içinde en çok okunan yayındaki haberler.
   async findMostRead(limit: number, days: number): Promise<MostReadNews[]> {
-    const since = new Date();
-    since.setDate(since.getDate() - Math.min(days, 30));
+    const periodInDays = Math.min(days, 30);
+    const maxResults = Math.min(limit, 20);
 
-    const counts = await this.userActionsService.countReadsSince(
+    const since = new Date();
+    since.setDate(since.getDate() - periodInDays);
+
+    const readCounts = await this.userActionsService.countReadsSince(
       since,
-      Math.min(limit, 20),
+      maxResults,
     );
 
-    if (counts.length === 0) {
+    if (readCounts.length === 0) {
       return [];
     }
 
+    const newsIds = readCounts.map((readCount) => readCount.newsId);
+
     const newsList = await this.newsRepository.find({
-      where: { id: In(counts.map((row) => row.newsId)) },
+      where: { id: In(newsIds) },
       relations: { category: true },
     });
 
-    // find() sırayı korumaz; okunma sayısına göre sıralı listeyi koruyoruz.
-    return counts
-      .map((row) => {
-        const news = newsList.find((item) => item.id === row.newsId);
+    const mostReadNews: MostReadNews[] = [];
 
-        if (!news) {
-          return null;
-        }
+    for (const readCount of readCounts) {
+      const news = newsList.find((item) => item.id === readCount.newsId);
 
-        return {
-          id: news.id,
-          title: news.title,
-          slug: news.slug,
-          isPremium: news.isPremium,
-          category: news.category,
-          readCount: row.readCount,
-        };
-      })
-      .filter((item): item is MostReadNews => item !== null);
+      if (!news) {
+        continue;
+      }
+
+      mostReadNews.push({
+        id: news.id,
+        title: news.title,
+        slug: news.slug,
+        isPremium: news.isPremium,
+        category: news.category,
+        readCount: readCount.readCount,
+      });
+    }
+
+    return mostReadNews;
   }
 
-  // Servis içi kullanım: haberi yazar ve kategorisiyle birlikte getirir.
   async findOne(id: number): Promise<NewsArticle> {
     const news = await this.newsRepository.findOne({
       where: { id },
@@ -262,7 +281,6 @@ export class NewsService implements OnModuleInit {
     return news;
   }
 
-  // GET /news/:id — bir okuyucunun (misafir veya giriş yapmış) haberi açması.
   async findOneForReader(
     id: number,
     viewer: JwtPayload | undefined,
@@ -272,7 +290,6 @@ export class NewsService implements OnModuleInit {
     const isOwner = viewer?.userId === news.author.id;
     const isAdmin = viewer?.role === UserRole.ADMIN;
 
-    // Yayında olmayan haber, yazarı ve admin dışında "yok" sayılır.
     if (news.status !== NewsStatus.PUBLISHED && !isOwner && !isAdmin) {
       throw new NotFoundException('Haber bulunamadı');
     }
@@ -289,8 +306,6 @@ export class NewsService implements OnModuleInit {
       }
     }
 
-    // Okunma kaydı sadece giriş yapmış kullanıcılar ve yayındaki haberler
-    // için tutulur (UserAction bir kullanıcıya bağlı olmak zorunda).
     if (viewer && news.status === NewsStatus.PUBLISHED) {
       await this.userActionsService.create(
         viewer.userId,
@@ -302,7 +317,6 @@ export class NewsService implements OnModuleInit {
     return this.toResponse(news);
   }
 
-  // /haber/:slug sayfasının paylaşım önizlemesi için.
   findPublishedBySlug(slug: string): Promise<NewsArticle | null> {
     return this.newsRepository.findOneBy({
       slug,
@@ -310,33 +324,14 @@ export class NewsService implements OnModuleInit {
     });
   }
 
-  // Önce etiket ortaklığına göre, yeterli sonuç yoksa aynı kategorideki
-  // haberlerle tamamlayarak "benzer haberler" listesi döner.
   async findRelated(id: number): Promise<NewsResponse[]> {
     const news = await this.findOne(id);
-    const limit = 4;
+    const limit = RELATED_NEWS_LIMIT;
 
     const relatedIds = await this.tagsService.findRelatedNewsIds(id);
 
     if (relatedIds.length < limit) {
-      const sameCategoryNews = await this.newsRepository.find({
-        where: {
-          category: { id: news.category.id },
-          status: NewsStatus.PUBLISHED,
-        },
-        order: { createdAt: 'DESC' },
-        take: limit * 2,
-      });
-
-      for (const candidate of sameCategoryNews) {
-        if (relatedIds.length >= limit) {
-          break;
-        }
-
-        if (candidate.id !== id && !relatedIds.includes(candidate.id)) {
-          relatedIds.push(candidate.id);
-        }
-      }
+      await this.addSameCategoryNewsIds(news, relatedIds, limit);
     }
 
     if (relatedIds.length === 0) {
@@ -354,6 +349,34 @@ export class NewsService implements OnModuleInit {
     return Promise.all(
       relatedNews.map((item) => this.toResponse(item, { previewOnly: true })),
     );
+  }
+
+  private async addSameCategoryNewsIds(
+    news: NewsArticle,
+    relatedIds: number[],
+    limit: number,
+  ): Promise<void> {
+    const sameCategoryNews = await this.newsRepository.find({
+      where: {
+        category: { id: news.category.id },
+        status: NewsStatus.PUBLISHED,
+      },
+      order: { createdAt: 'DESC' },
+      take: limit * 2,
+    });
+
+    for (const candidate of sameCategoryNews) {
+      if (relatedIds.length >= limit) {
+        break;
+      }
+
+      const isSameNews = candidate.id === news.id;
+      const isAlreadyAdded = relatedIds.includes(candidate.id);
+
+      if (!isSameNews && !isAlreadyAdded) {
+        relatedIds.push(candidate.id);
+      }
+    }
   }
 
   async create(
@@ -388,8 +411,6 @@ export class NewsService implements OnModuleInit {
       category,
       isPremium: body.isPremium ?? false,
       tags,
-      // Editör (admin) kendi haberini direkt yayınlar; diğer yazarların
-      // haberi editör onayına düşer.
       status:
         authorRole === UserRole.ADMIN
           ? NewsStatus.PUBLISHED
@@ -398,8 +419,6 @@ export class NewsService implements OnModuleInit {
 
     const savedNews = await this.newsRepository.save(news);
 
-    // Slug, benzersiz olsun diye id'yi içeriyor; id ise ancak kayıttan sonra
-    // belli olduğu için slug ikinci adımda yazılıyor.
     savedNews.slug = buildSlug(savedNews);
     await this.newsRepository.update(savedNews.id, { slug: savedNews.slug });
 
@@ -470,8 +489,6 @@ export class NewsService implements OnModuleInit {
   ): Promise<NewsResponse> {
     const news = await this.findOne(id);
 
-    // Yetki kontrolü dosya kaydedilmeden ÖNCE: yetkisiz bir istek
-    // veritabanına boşuna görsel yazmasın.
     this.assertCanModify(
       news,
       requestingUserId,
@@ -522,7 +539,6 @@ export class NewsService implements OnModuleInit {
     return this.toResponse(await this.newsRepository.save(news));
   }
 
-  // Editör (admin) kararları.
   async publish(id: number): Promise<NewsResponse> {
     return this.changeStatus(id, NewsStatus.PUBLISHED);
   }
@@ -554,17 +570,12 @@ export class NewsService implements OnModuleInit {
     return this.toResponse(await this.newsRepository.save(news));
   }
 
-  // Admin olmayan bir yazar haberinde değişiklik yaparsa haber tekrar editör
-  // onayına düşer; yoksa onaylanan bir haber sonradan herhangi bir içerikle
-  // değiştirilebilirdi.
   private sendBackToReview(news: NewsArticle, role: UserRole): void {
     if (role !== UserRole.ADMIN) {
       news.status = NewsStatus.PENDING;
     }
   }
 
-  // title kolonu unique; kontrol edilmezse çakışma PostgreSQL'de patlar ve
-  // kullanıcıya anlamsız bir 500 döner. Burada 409 ile anlamlı mesaj veriyoruz.
   private async assertTitleAvailable(title: string): Promise<void> {
     const existing = await this.newsRepository.findOneBy({ title });
 
@@ -573,8 +584,6 @@ export class NewsService implements OnModuleInit {
     }
   }
 
-  // update/remove/kapak görseli işlemleri aynı "sahip veya ADMIN" kuralını
-  // kullandığı için tek bir yerde tutuluyor.
   private assertCanModify(
     news: NewsArticle,
     requestingUserId: number,
@@ -589,25 +598,29 @@ export class NewsService implements OnModuleInit {
     }
   }
 
-  // Entity'yi API cevabına çevirir: sayaçları ve etiketleri ekler, yazarı
-  // herkese açık alanlarına indirger. previewOnly: listelerde premium haberin
-  // tam metni yerine sadece bir önizleme gönderilir.
   private async toResponse(
     news: NewsArticle,
-    { previewOnly = false } = {},
+    options: { previewOnly?: boolean } = {},
   ): Promise<NewsResponse> {
+    const previewOnly = options.previewOnly ?? false;
     const likeCount = await this.likesService.countForNews(news.id);
     const commentCount = await this.commentsService.countForNews(news.id);
     const viewCount = await this.userActionsService.countReadsForNews(news.id);
     const tags = await this.tagsService.findForNews(news.id);
 
-    const hideBody = previewOnly && news.isPremium;
+    const shouldHideBody = previewOnly && news.isPremium;
+
+    let body = news.body;
+
+    if (shouldHideBody) {
+      body = toExcerpt(news.body, PREMIUM_PREVIEW_LENGTH);
+    }
 
     return {
       id: news.id,
       title: news.title,
       slug: news.slug,
-      body: hideBody ? toExcerpt(news.body, PREMIUM_PREVIEW_LENGTH) : news.body,
+      body,
       isPremium: news.isPremium,
       status: news.status,
       coverImageUrl: news.coverImageUrl ?? null,
@@ -624,4 +637,15 @@ export class NewsService implements OnModuleInit {
 
 function buildSlug(news: NewsArticle): string {
   return `${slugify(news.title)}-${news.id}`;
+}
+
+function positiveOrDefault(
+  value: number | undefined,
+  defaultValue: number,
+): number {
+  if (value && value > 0) {
+    return value;
+  }
+
+  return defaultValue;
 }

@@ -7,15 +7,21 @@ const TURKISH_CHARACTERS: Record<string, string> = {
   ü: 'u',
 };
 
-// Başlığı link için okunabilir bir parçaya çevirir:
-// "Yapay Zeka'da Yeni Dönem!" → "yapay-zekada-yeni-donem"
 export function slugify(text: string): string {
-  return text
-    .toLocaleLowerCase('tr')
-    .replace(/[çğıöşü]/g, (char) => TURKISH_CHARACTERS[char])
-    .replace(/['’]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80)
-    .replace(/-+$/, '');
+  const lowerCaseText = text.toLocaleLowerCase('tr');
+
+  const withoutTurkishCharacters = lowerCaseText.replace(
+    /[çğıöşü]/g,
+    (character) => TURKISH_CHARACTERS[character],
+  );
+
+  const withoutApostrophes = withoutTurkishCharacters.replace(/['’]/g, '');
+
+  const withDashes = withoutApostrophes.replace(/[^a-z0-9]+/g, '-');
+
+  const withoutEdgeDashes = withDashes.replace(/^-+|-+$/g, '');
+
+  const shortened = withoutEdgeDashes.slice(0, 80);
+
+  return shortened.replace(/-+$/, '');
 }
