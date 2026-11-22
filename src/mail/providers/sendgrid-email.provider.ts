@@ -5,10 +5,6 @@ export interface EmailSendResult {
   messageId: string;
 }
 
-// SendGrid'in REST API'sini (v3/mail/send) doğrudan fetch ile çağırıyor —
-// market-data.service.ts'teki dış API çağrılarıyla aynı yaklaşım, ekstra bir
-// SDK bağımlılığı eklemiyor. SENDGRID_API_KEY ve SENDGRID_FROM_EMAIL ortam
-// değişkenleri ayarlanmadıysa gönderim başarısız döner (uygulamayı çökertmez).
 @Injectable()
 export class SendgridEmailProvider {
   private readonly logger = new Logger(SendgridEmailProvider.name);

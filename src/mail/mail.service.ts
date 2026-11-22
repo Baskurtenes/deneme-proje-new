@@ -24,9 +24,6 @@ export class MailService {
     private emailProvider: SendgridEmailProvider,
   ) {}
 
-  // Admin, seçtiği bir haberi seçtiği kullanıcılara (veya userIds boşsa
-  // tüm kullanıcılara) mail olarak gönderir — şifre sıfırlama mailiyle aynı
-  // SendGrid hesabı/API key'i üzerinden.
   async sendNewsToUsers(
     newsId: number,
     userIds?: number[],
@@ -40,14 +37,14 @@ export class MailService {
       throw new NotFoundException('Yayında böyle bir haber bulunamadı');
     }
 
-    const users =
-      userIds && userIds.length > 0
-        ? await this.userRepository.find({ where: { id: In(userIds) } })
-        : await this.userRepository.find();
+    const users = await this.findRecipients(userIds);
 
-    // Premium haberin tam metni abone olmayanlara mail ile gitmesin diye
-    // premium haberlerde sadece bir önizleme gönderiliyor.
-    const text = news.isPremium ? toExcerpt(news.body, 300) : news.body;
+    let text = news.body;
+
+    if (news.isPremium) {
+      text = toExcerpt(news.body, 300);
+    }
+
     const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
     const mailBody = `${text}\n\nHaberin tamamı için: ${appUrl}/haber/${news.slug}`;
 
@@ -66,5 +63,15 @@ export class MailService {
     }
 
     return { sentCount };
+  }
+
+  private findRecipients(userIds?: number[]): Promise<User[]> {
+    const hasSelectedUsers = userIds !== undefined && userIds.length > 0;
+
+    if (hasSelectedUsers) {
+      return this.userRepository.find({ where: { id: In(userIds) } });
+    }
+
+    return this.userRepository.find();
   }
 }

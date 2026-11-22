@@ -11,8 +11,6 @@ import { SendgridEmailProvider } from './providers/sendgrid-email.provider';
   imports: [TypeOrmModule.forFeature([NewsArticle, User])],
   controllers: [MailController],
   providers: [MailService, SendgridEmailProvider],
-  // SendgridEmailProvider, şifremi unuttum akışında AuthenticationModule
-  // tarafından da kullanılıyor.
   exports: [SendgridEmailProvider],
 })
 export class MailModule {}
