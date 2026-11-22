@@ -58,8 +58,6 @@ export class CategoriesService {
   async remove(id: number): Promise<void> {
     const category = await this.findOne(id);
 
-    // news.categoryId bu kategoriyi gösteren haberler varken silmeye
-    // çalışmak foreign key hatasına (500) yol açar; önceden anlamlı bir 409.
     const newsCount = await this.newsRepository.count({
       where: { category: { id } },
     });
