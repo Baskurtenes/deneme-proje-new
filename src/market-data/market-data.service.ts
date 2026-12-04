@@ -16,12 +16,12 @@ interface GoldApiResponse {
 }
 
 const TROY_OUNCE_IN_GRAMS = 31.1035;
+const CACHE_DURATION_MS = 5 * 60 * 1000;
 
 @Injectable()
 export class MarketDataService {
   private cachedRates: MarketRates | null = null;
   private cachedAtMs = 0;
-  private readonly cacheDurationMs = 5 * 60 * 1000;
 
   async getRates(): Promise<MarketRates> {
     const now = Date.now();
@@ -49,7 +49,7 @@ export class MarketDataService {
   private isCacheFresh(now: number): boolean {
     const cacheAgeMs = now - this.cachedAtMs;
 
-    return cacheAgeMs < this.cacheDurationMs;
+    return cacheAgeMs < CACHE_DURATION_MS;
   }
 
   private async fetchLatestRates(): Promise<MarketRates> {

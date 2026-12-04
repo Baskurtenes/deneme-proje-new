@@ -14,7 +14,7 @@ import { UserRole } from '../users/enums/user-role.enum';
 @ApiTags('subscriptions')
 @Controller('subscriptions')
 export class SubscriptionsController {
-  constructor(private subscriptionsService: SubscriptionsService) {}
+  constructor(private readonly subscriptionsService: SubscriptionsService) {}
 
   @Get('plans')
   listPlans(): Promise<SubscriptionPlan[]> {

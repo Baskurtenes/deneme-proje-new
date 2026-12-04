@@ -12,7 +12,7 @@ import { CurrentUser } from './decorators/current-user.decorator';
 @ApiTags('authentication')
 @Controller('authentication')
 export class AuthenticationController {
-  constructor(private authenticationService: AuthenticationService) {}
+  constructor(private readonly authenticationService: AuthenticationService) {}
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

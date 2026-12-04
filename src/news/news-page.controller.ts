@@ -7,7 +7,7 @@ import { Public } from '../authentication/decorators/public.decorator';
 @ApiExcludeController()
 @Controller('haber')
 export class NewsPageController {
-  constructor(private newsPageService: NewsPageService) {}
+  constructor(private readonly newsPageService: NewsPageService) {}
 
   @Public()
   @Get(':slug')

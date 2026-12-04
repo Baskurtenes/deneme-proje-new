@@ -7,8 +7,10 @@ export class ClientIpThrottlerGuard extends ThrottlerGuard {
   protected getTracker(request: Request): Promise<string> {
     const cloudflareIp = request.headers['cf-connecting-ip'];
 
-    return Promise.resolve(
-      typeof cloudflareIp === 'string' ? cloudflareIp : (request.ip ?? ''),
-    );
+    if (typeof cloudflareIp === 'string') {
+      return Promise.resolve(cloudflareIp);
+    }
+
+    return Promise.resolve(request.ip ?? '');
   }
 }

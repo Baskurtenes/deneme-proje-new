@@ -14,7 +14,7 @@ import { CurrentUser } from '../authentication/decorators/current-user.decorator
 @ApiTags('likes')
 @Controller()
 export class LikesController {
-  constructor(private likesService: LikesService) {}
+  constructor(private readonly likesService: LikesService) {}
 
   @Post('news/:id/like')
   like(

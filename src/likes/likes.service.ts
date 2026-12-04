@@ -21,15 +21,12 @@ export interface LikeResult {
 export class LikesService {
   constructor(
     @InjectRepository(Like)
-    private likeRepository: Repository<Like>,
-
+    private readonly likeRepository: Repository<Like>,
     @InjectRepository(User)
-    private userRepository: Repository<User>,
-
+    private readonly userRepository: Repository<User>,
     @InjectRepository(NewsArticle)
-    private newsRepository: Repository<NewsArticle>,
-
-    private userActionsService: UserActionsService,
+    private readonly newsRepository: Repository<NewsArticle>,
+    private readonly userActionsService: UserActionsService,
   ) {}
 
   async like(newsId: number, userId: number): Promise<LikeResult> {

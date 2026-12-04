@@ -7,7 +7,7 @@ import { Public } from '../authentication/decorators/public.decorator';
 @ApiTags('market-data')
 @Controller('market-data')
 export class MarketDataController {
-  constructor(private marketDataService: MarketDataService) {}
+  constructor(private readonly marketDataService: MarketDataService) {}
 
   @Public()
   @Get()

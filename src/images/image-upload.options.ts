@@ -18,6 +18,7 @@ export const imageUploadOptions: MulterOptions = {
       );
       return;
     }
+
     callback(null, true);
   },
 };

@@ -1,8 +1,8 @@
 import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class UpdateCategoryDto {
-  @IsString()
-  @IsNotEmpty()
   @IsOptional()
+  @IsNotEmpty()
+  @IsString()
   name?: string;
 }

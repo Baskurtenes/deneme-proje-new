@@ -8,7 +8,7 @@ import { Public } from '../authentication/decorators/public.decorator';
 @ApiTags('tags')
 @Controller('tags')
 export class TagsController {
-  constructor(private tagsService: TagsService) {}
+  constructor(private readonly tagsService: TagsService) {}
 
   @Public()
   @Get()

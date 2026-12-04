@@ -8,7 +8,6 @@ import {
   ParseIntPipe,
   Post,
 } from '@nestjs/common';
-
 import { ApiTags } from '@nestjs/swagger';
 
 import { CommentResponse, CommentsService } from './comments.service';
@@ -20,7 +19,7 @@ import { UserRole } from '../users/enums/user-role.enum';
 @ApiTags('comments')
 @Controller()
 export class CommentsController {
-  constructor(private commentsService: CommentsService) {}
+  constructor(private readonly commentsService: CommentsService) {}
 
   @Post('news/:newsId/comments')
   create(

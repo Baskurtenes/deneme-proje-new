@@ -36,7 +36,7 @@ import { imageUploadOptions } from '../images/image-upload.options';
 @ApiTags('news')
 @Controller('news')
 export class NewsController {
-  constructor(private newsService: NewsService) {}
+  constructor(private readonly newsService: NewsService) {}
 
   @Public()
   @Get()

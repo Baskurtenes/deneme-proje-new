@@ -15,7 +15,7 @@ import { Public } from '../authentication/decorators/public.decorator';
 @ApiTags('images')
 @Controller('images')
 export class ImagesController {
-  constructor(private imagesService: ImagesService) {}
+  constructor(private readonly imagesService: ImagesService) {}
 
   @Public()
   @SkipThrottle()

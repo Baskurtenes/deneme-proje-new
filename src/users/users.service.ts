@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import * as bcrypt from 'bcrypt';
 
 import { User } from './entities/users.entity';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -16,6 +15,7 @@ import { UserActionsService } from '../user-actions/user-actions.service';
 import { ImagesService } from '../images/images.service';
 import { Category } from '../categories/entities/category.entity';
 import { NewsStatus } from '../news/enums/news-status.enum';
+import { hashPassword } from '../common/password';
 
 export interface CreatedUser {
   id: number;
@@ -35,11 +35,9 @@ export interface ReadHistoryItem {
 export class UsersService {
   constructor(
     @InjectRepository(User)
-    private userRepository: Repository<User>,
-
-    private userActionsService: UserActionsService,
-
-    private imagesService: ImagesService,
+    private readonly userRepository: Repository<User>,
+    private readonly userActionsService: UserActionsService,
+    private readonly imagesService: ImagesService,
   ) {}
 
   findAll(): Promise<User[]> {
@@ -59,7 +57,7 @@ export class UsersService {
   async create(body: CreateUserDto): Promise<CreatedUser> {
     await this.assertEmailAvailable(body.email);
 
-    const hashedPassword = await this.hashPassword(body.password);
+    const hashedPassword = await hashPassword(body.password);
 
     const user = this.userRepository.create({
       firstName: body.firstName,
@@ -97,7 +95,7 @@ export class UsersService {
     const updates: UpdateUserDto = { ...body };
 
     if (updates.password) {
-      updates.password = await this.hashPassword(updates.password);
+      updates.password = await hashPassword(updates.password);
     }
 
     this.userRepository.merge(user, updates);
@@ -194,10 +192,6 @@ export class UsersService {
     if (existingUser) {
       throw new ConflictException('Bu e-posta adresi zaten kullanılıyor');
     }
-  }
-
-  private hashPassword(password: string): Promise<string> {
-    return bcrypt.hash(password, 10);
   }
 
   private assertCanModify(

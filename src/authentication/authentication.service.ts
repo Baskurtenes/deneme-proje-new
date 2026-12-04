@@ -7,7 +7,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { Repository } from 'typeorm';
-import * as bcrypt from 'bcrypt';
 import { randomBytes, createHash } from 'crypto';
 
 import { User } from '../users/entities/users.entity';
@@ -15,6 +14,8 @@ import { LoginDto } from './dto/login.dto';
 import { AuthActivity } from './entities/auth-activity.entity';
 import { AuthActionType } from './enums/auth-action-type.enum';
 import { SendgridEmailProvider } from '../mail/providers/sendgrid-email.provider';
+import { hashPassword, isPasswordCorrect } from '../common/password';
+import { getAppUrl } from '../common/app-url';
 
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 
@@ -27,21 +28,16 @@ export class AuthenticationService {
 
   constructor(
     @InjectRepository(User)
-    private userRepository: Repository<User>,
-
+    private readonly userRepository: Repository<User>,
     @InjectRepository(AuthActivity)
-    private authActivityRepository: Repository<AuthActivity>,
-
-    private jwtService: JwtService,
-
-    private sendgridEmailProvider: SendgridEmailProvider,
+    private readonly authActivityRepository: Repository<AuthActivity>,
+    private readonly jwtService: JwtService,
+    private readonly sendgridEmailProvider: SendgridEmailProvider,
   ) {}
 
   async login(body: LoginDto): Promise<{ accessToken: string }> {
     const user = await this.userRepository.findOne({
-      where: {
-        email: body.email,
-      },
+      where: { email: body.email },
       select: {
         id: true,
         email: true,
@@ -54,9 +50,12 @@ export class AuthenticationService {
       throw new UnauthorizedException('Email veya şifre yanlış');
     }
 
-    const passwordCorrect = await bcrypt.compare(body.password, user.password);
+    const passwordMatches = await isPasswordCorrect(
+      body.password,
+      user.password,
+    );
 
-    if (!passwordCorrect) {
+    if (!passwordMatches) {
       throw new UnauthorizedException('Email veya şifre yanlış');
     }
 
@@ -68,17 +67,13 @@ export class AuthenticationService {
 
     await this.recordAuthActivity(user.id, AuthActionType.LOGIN);
 
-    return {
-      accessToken,
-    };
+    return { accessToken };
   }
 
   async logout(userId: number): Promise<{ message: string }> {
     await this.recordAuthActivity(userId, AuthActionType.LOGOUT);
 
-    return {
-      message: 'Çıkış yapıldı',
-    };
+    return { message: 'Çıkış yapıldı' };
   }
 
   async forgotPassword(email: string): Promise<{ message: string }> {
@@ -114,7 +109,7 @@ export class AuthenticationService {
       throw new BadRequestException('Link geçersiz veya süresi dolmuş');
     }
 
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    const hashedPassword = await hashPassword(newPassword);
 
     await this.userRepository.update(user.id, {
       password: hashedPassword,
@@ -139,8 +134,7 @@ export class AuthenticationService {
   }
 
   private async sendResetMail(email: string, rawToken: string): Promise<void> {
-    const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
-    const resetLink = `${appUrl}/reset-password.html?token=${rawToken}`;
+    const resetLink = `${getAppUrl()}/reset-password.html?token=${rawToken}`;
 
     try {
       await this.sendgridEmailProvider.send(

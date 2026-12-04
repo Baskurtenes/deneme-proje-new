@@ -10,18 +10,18 @@ const IMAGE_URL_PREFIX = '/images/';
 export class ImagesService {
   constructor(
     @InjectRepository(Image)
-    private imageRepository: Repository<Image>,
+    private readonly imageRepository: Repository<Image>,
   ) {}
 
   async save(file: Express.Multer.File): Promise<string> {
-    const image = await this.imageRepository.save(
-      this.imageRepository.create({
-        data: file.buffer,
-        mimeType: file.mimetype,
-      }),
-    );
+    const image = this.imageRepository.create({
+      data: file.buffer,
+      mimeType: file.mimetype,
+    });
 
-    return `${IMAGE_URL_PREFIX}${image.id}`;
+    const savedImage = await this.imageRepository.save(image);
+
+    return `${IMAGE_URL_PREFIX}${savedImage.id}`;
   }
 
   async findOne(id: string): Promise<Image> {

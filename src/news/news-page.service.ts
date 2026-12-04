@@ -4,12 +4,13 @@ import { join } from 'path';
 
 import { NewsService } from './news.service';
 import { toExcerpt } from './excerpt';
+import { getAppUrl } from '../common/app-url';
 
 const TEMPLATE_PATH = join(process.cwd(), 'public', 'news-detail.html');
 
 @Injectable()
 export class NewsPageService {
-  constructor(private newsService: NewsService) {}
+  constructor(private readonly newsService: NewsService) {}
 
   async render(slug: string): Promise<string> {
     const template = await readFile(TEMPLATE_PATH, 'utf8');
@@ -19,7 +20,7 @@ export class NewsPageService {
       return template;
     }
 
-    const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
+    const appUrl = getAppUrl();
     const description = toExcerpt(news.body, 160);
     const imageUrl = toAbsoluteImageUrl(news.coverImageUrl, appUrl);
     const pageUrl = `${appUrl}/haber/${slug}`;

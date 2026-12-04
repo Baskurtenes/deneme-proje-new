@@ -17,13 +17,11 @@ export interface NewsReadCount {
 export class UserActionsService {
   constructor(
     @InjectRepository(UserAction)
-    private userActionRepository: Repository<UserAction>,
-
+    private readonly userActionRepository: Repository<UserAction>,
     @InjectRepository(User)
-    private userRepository: Repository<User>,
-
+    private readonly userRepository: Repository<User>,
     @InjectRepository(NewsArticle)
-    private newsRepository: Repository<NewsArticle>,
+    private readonly newsRepository: Repository<NewsArticle>,
   ) {}
 
   async create(

@@ -7,6 +7,7 @@ import { NewsStatus } from '../news/enums/news-status.enum';
 import { toExcerpt } from '../news/excerpt';
 import { User } from '../users/entities/users.entity';
 import { SendgridEmailProvider } from './providers/sendgrid-email.provider';
+import { getAppUrl } from '../common/app-url';
 
 export interface SendNewsMailResult {
   sentCount: number;
@@ -16,12 +17,10 @@ export interface SendNewsMailResult {
 export class MailService {
   constructor(
     @InjectRepository(NewsArticle)
-    private newsRepository: Repository<NewsArticle>,
-
+    private readonly newsRepository: Repository<NewsArticle>,
     @InjectRepository(User)
-    private userRepository: Repository<User>,
-
-    private emailProvider: SendgridEmailProvider,
+    private readonly userRepository: Repository<User>,
+    private readonly emailProvider: SendgridEmailProvider,
   ) {}
 
   async sendNewsToUsers(
@@ -45,8 +44,8 @@ export class MailService {
       text = toExcerpt(news.body, 300);
     }
 
-    const appUrl = process.env.APP_URL ?? 'http://localhost:3000';
-    const mailBody = `${text}\n\nHaberin tamamı için: ${appUrl}/haber/${news.slug}`;
+    const newsLink = `${getAppUrl()}/haber/${news.slug}`;
+    const mailBody = `${text}\n\nHaberin tamamı için: ${newsLink}`;
 
     let sentCount = 0;
 

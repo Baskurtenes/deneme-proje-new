@@ -25,13 +25,11 @@ export interface CommentResponse {
 export class CommentsService {
   constructor(
     @InjectRepository(Comment)
-    private commentRepository: Repository<Comment>,
-
+    private readonly commentRepository: Repository<Comment>,
     @InjectRepository(User)
-    private userRepository: Repository<User>,
-
+    private readonly userRepository: Repository<User>,
     @InjectRepository(NewsArticle)
-    private newsRepository: Repository<NewsArticle>,
+    private readonly newsRepository: Repository<NewsArticle>,
   ) {}
 
   async create(

@@ -16,7 +16,6 @@ export class CategoriesService {
   constructor(
     @InjectRepository(Category)
     private readonly categoryRepository: Repository<Category>,
-
     @InjectRepository(NewsArticle)
     private readonly newsRepository: Repository<NewsArticle>,
   ) {}

@@ -27,16 +27,13 @@ export interface AdminStats {
 export class AdminStatsService {
   constructor(
     @InjectRepository(User)
-    private userRepository: Repository<User>,
-
+    private readonly userRepository: Repository<User>,
     @InjectRepository(NewsArticle)
-    private newsRepository: Repository<NewsArticle>,
-
+    private readonly newsRepository: Repository<NewsArticle>,
     @InjectRepository(Comment)
-    private commentRepository: Repository<Comment>,
-
+    private readonly commentRepository: Repository<Comment>,
     @InjectRepository(Like)
-    private likeRepository: Repository<Like>,
+    private readonly likeRepository: Repository<Like>,
   ) {}
 
   async getStats(): Promise<AdminStats> {

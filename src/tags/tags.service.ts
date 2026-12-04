@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ILike, Repository } from 'typeorm';
+import { ILike, In, Repository } from 'typeorm';
 
 import { Tag } from './entities/tag.entity';
 
@@ -8,7 +8,7 @@ import { Tag } from './entities/tag.entity';
 export class TagsService {
   constructor(
     @InjectRepository(Tag)
-    private tagRepository: Repository<Tag>,
+    private readonly tagRepository: Repository<Tag>,
   ) {}
 
   findAll(): Promise<Tag[]> {
@@ -28,9 +28,8 @@ export class TagsService {
       let tag = await this.tagRepository.findOneBy({ name });
 
       if (!tag) {
-        tag = await this.tagRepository.save(
-          this.tagRepository.create({ name }),
-        );
+        const newTag = this.tagRepository.create({ name });
+        tag = await this.tagRepository.save(newTag);
       }
 
       tags.push(tag);
@@ -47,12 +46,20 @@ export class TagsService {
   }
 
   async findRelatedNewsIds(newsId: number): Promise<number[]> {
-    const tags = await this.tagRepository.find({
-      where: { news: { id: newsId } },
+    const tagsOfNews = await this.findForNews(newsId);
+
+    if (tagsOfNews.length === 0) {
+      return [];
+    }
+
+    const tagIds = tagsOfNews.map((tag) => tag.id);
+
+    const tagsWithTheirNews = await this.tagRepository.find({
+      where: { id: In(tagIds) },
       relations: { news: true },
     });
 
-    const newsIds = collectNewsIds(tags);
+    const newsIds = collectNewsIds(tagsWithTheirNews);
 
     return newsIds.filter((id) => id !== newsId);
   }

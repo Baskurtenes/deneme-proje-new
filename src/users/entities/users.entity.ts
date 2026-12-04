@@ -17,9 +17,7 @@ export class User {
   @Column({ unique: true })
   email!: string;
 
-  @Column({
-    select: false,
-  })
+  @Column({ select: false })
   password!: string;
 
   @Column({ nullable: true, type: 'varchar' })
@@ -31,11 +29,7 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true, select: false })
   passwordResetExpiresAt?: Date | null;
 
-  @Column({
-    type: 'enum',
-    enum: UserRole,
-    default: UserRole.USER,
-  })
+  @Column({ type: 'enum', enum: UserRole, default: UserRole.USER })
   role!: UserRole;
 
   @OneToMany(() => NewsArticle, (newsArticle) => newsArticle.author)

@@ -8,7 +8,7 @@ import { UserRole } from '../users/enums/user-role.enum';
 @ApiTags('admin')
 @Controller('admin')
 export class AdminStatsController {
-  constructor(private adminStatsService: AdminStatsService) {}
+  constructor(private readonly adminStatsService: AdminStatsService) {}
 
   @Roles(UserRole.ADMIN)
   @Get('stats')

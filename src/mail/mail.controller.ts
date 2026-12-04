@@ -9,7 +9,7 @@ import { UserRole } from '../users/enums/user-role.enum';
 @ApiTags('admin')
 @Controller('admin/mail')
 export class MailController {
-  constructor(private mailService: MailService) {}
+  constructor(private readonly mailService: MailService) {}
 
   @Roles(UserRole.ADMIN)
   @Post()

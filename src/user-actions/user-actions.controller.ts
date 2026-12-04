@@ -10,7 +10,7 @@ import { UserRole } from '../users/enums/user-role.enum';
 @ApiTags('user-actions')
 @Controller('user-actions')
 export class UserActionsController {
-  constructor(private userActionsService: UserActionsService) {}
+  constructor(private readonly userActionsService: UserActionsService) {}
 
   @Roles(UserRole.ADMIN)
   @Get()

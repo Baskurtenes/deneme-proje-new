@@ -36,8 +36,9 @@ import { UserRole } from '../users/enums/user-role.enum';
 import { JwtPayload } from '../authentication/interfaces/jwt-payload.interface';
 
 const PREMIUM_PREVIEW_LENGTH = 200;
-
 const RELATED_NEWS_LIMIT = 4;
+const DEFAULT_PAGE_SIZE = 10;
+const MAX_PAGE_SIZE = 50;
 
 export interface FindAllNewsOptions {
   page?: number;
@@ -86,25 +87,17 @@ export interface MostReadNews {
 export class NewsService implements OnModuleInit {
   constructor(
     @InjectRepository(NewsArticle)
-    private newsRepository: Repository<NewsArticle>,
-
+    private readonly newsRepository: Repository<NewsArticle>,
     @InjectRepository(User)
-    private userRepository: Repository<User>,
-
+    private readonly userRepository: Repository<User>,
     @InjectRepository(Category)
     private readonly categoryRepository: Repository<Category>,
-
-    private userActionsService: UserActionsService,
-
-    private subscriptionsService: SubscriptionsService,
-
-    private likesService: LikesService,
-
-    private commentsService: CommentsService,
-
-    private tagsService: TagsService,
-
-    private imagesService: ImagesService,
+    private readonly userActionsService: UserActionsService,
+    private readonly subscriptionsService: SubscriptionsService,
+    private readonly likesService: LikesService,
+    private readonly commentsService: CommentsService,
+    private readonly tagsService: TagsService,
+    private readonly imagesService: ImagesService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -119,7 +112,8 @@ export class NewsService implements OnModuleInit {
 
   async findAll(options: FindAllNewsOptions): Promise<PaginatedNews> {
     const page = positiveOrDefault(options.page, 1);
-    const limit = positiveOrDefault(options.limit, 10);
+    const requestedLimit = positiveOrDefault(options.limit, DEFAULT_PAGE_SIZE);
+    const limit = Math.min(requestedLimit, MAX_PAGE_SIZE);
 
     const filters = this.buildListFilters(options);
 
@@ -326,12 +320,15 @@ export class NewsService implements OnModuleInit {
 
   async findRelated(id: number): Promise<NewsResponse[]> {
     const news = await this.findOne(id);
-    const limit = RELATED_NEWS_LIMIT;
+
+    if (news.status !== NewsStatus.PUBLISHED) {
+      throw new NotFoundException('Haber bulunamadı');
+    }
 
     const relatedIds = await this.tagsService.findRelatedNewsIds(id);
 
-    if (relatedIds.length < limit) {
-      await this.addSameCategoryNewsIds(news, relatedIds, limit);
+    if (relatedIds.length < RELATED_NEWS_LIMIT) {
+      await this.addSameCategoryNewsIds(news, relatedIds, RELATED_NEWS_LIMIT);
     }
 
     if (relatedIds.length === 0) {
@@ -340,7 +337,7 @@ export class NewsService implements OnModuleInit {
 
     const relatedNews = await this.newsRepository.find({
       where: {
-        id: In(relatedIds.slice(0, limit)),
+        id: In(relatedIds.slice(0, RELATED_NEWS_LIMIT)),
         status: NewsStatus.PUBLISHED,
       },
       relations: { author: true, category: true },
@@ -437,10 +434,8 @@ export class NewsService implements OnModuleInit {
     requestingUserId: number,
     requestingUserRole: UserRole,
   ): Promise<NewsResponse> {
-    const news = await this.findOne(id);
-
-    this.assertCanModify(
-      news,
+    const news = await this.findOneToModify(
+      id,
       requestingUserId,
       requestingUserRole,
       'güncelleyemezsiniz',
@@ -468,10 +463,8 @@ export class NewsService implements OnModuleInit {
     requestingUserId: number,
     requestingUserRole: UserRole,
   ): Promise<void> {
-    const news = await this.findOne(id);
-
-    this.assertCanModify(
-      news,
+    const news = await this.findOneToModify(
+      id,
       requestingUserId,
       requestingUserRole,
       'silemezsiniz',
@@ -487,10 +480,8 @@ export class NewsService implements OnModuleInit {
     requestingUserId: number,
     requestingUserRole: UserRole,
   ): Promise<NewsResponse> {
-    const news = await this.findOne(id);
-
-    this.assertCanModify(
-      news,
+    const news = await this.findOneToModify(
+      id,
       requestingUserId,
       requestingUserRole,
       'güncelleyemezsiniz',
@@ -507,10 +498,8 @@ export class NewsService implements OnModuleInit {
     requestingUserId: number,
     requestingUserRole: UserRole,
   ): Promise<NewsResponse> {
-    const news = await this.findOne(id);
-
-    this.assertCanModify(
-      news,
+    const news = await this.findOneToModify(
+      id,
       requestingUserId,
       requestingUserRole,
       'güncelleyemezsiniz',
@@ -524,10 +513,8 @@ export class NewsService implements OnModuleInit {
     requestingUserId: number,
     requestingUserRole: UserRole,
   ): Promise<NewsResponse> {
-    const news = await this.findOne(id);
-
-    this.assertCanModify(
-      news,
+    const news = await this.findOneToModify(
+      id,
       requestingUserId,
       requestingUserRole,
       'güncelleyemezsiniz',
@@ -539,11 +526,11 @@ export class NewsService implements OnModuleInit {
     return this.toResponse(await this.newsRepository.save(news));
   }
 
-  async publish(id: number): Promise<NewsResponse> {
+  publish(id: number): Promise<NewsResponse> {
     return this.changeStatus(id, NewsStatus.PUBLISHED);
   }
 
-  async reject(id: number): Promise<NewsResponse> {
+  reject(id: number): Promise<NewsResponse> {
     return this.changeStatus(id, NewsStatus.REJECTED);
   }
 
@@ -584,18 +571,22 @@ export class NewsService implements OnModuleInit {
     }
   }
 
-  private assertCanModify(
-    news: NewsArticle,
+  private async findOneToModify(
+    id: number,
     requestingUserId: number,
     requestingUserRole: UserRole,
     action: string,
-  ): void {
+  ): Promise<NewsArticle> {
+    const news = await this.findOne(id);
+
     const isOwner = news.author.id === requestingUserId;
     const isAdmin = requestingUserRole === UserRole.ADMIN;
 
     if (!isOwner && !isAdmin) {
       throw new ForbiddenException(`Bu haberi ${action}`);
     }
+
+    return news;
   }
 
   private async toResponse(

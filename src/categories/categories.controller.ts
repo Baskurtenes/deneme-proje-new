@@ -9,14 +9,12 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
-
 import { ApiTags } from '@nestjs/swagger';
 
 import { CategoriesService } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { Category } from './entities/category.entity';
-
 import { Roles } from '../authentication/decorators/roles.decorator';
 import { Public } from '../authentication/decorators/public.decorator';
 import { UserRole } from '../users/enums/user-role.enum';

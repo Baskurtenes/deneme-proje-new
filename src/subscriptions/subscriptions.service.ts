@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 
 import { SubscriptionPlan } from './entities/subscription-plan.entity';
 import { UserSubscription } from './entities/user-subscription.entity';
@@ -19,18 +19,15 @@ import { MockPaymentProvider } from './providers/mock-payment.provider';
 export class SubscriptionsService {
   constructor(
     @InjectRepository(SubscriptionPlan)
-    private planRepository: Repository<SubscriptionPlan>,
-
+    private readonly planRepository: Repository<SubscriptionPlan>,
     @InjectRepository(UserSubscription)
-    private userSubscriptionRepository: Repository<UserSubscription>,
-
+    private readonly userSubscriptionRepository: Repository<UserSubscription>,
     @InjectRepository(Payment)
-    private paymentRepository: Repository<Payment>,
-
+    private readonly paymentRepository: Repository<Payment>,
     @InjectRepository(User)
-    private userRepository: Repository<User>,
-
-    private paymentProvider: MockPaymentProvider,
+    private readonly userRepository: Repository<User>,
+    private readonly paymentProvider: MockPaymentProvider,
+    private readonly dataSource: DataSource,
   ) {}
 
   listActivePlans(): Promise<SubscriptionPlan[]> {
@@ -53,9 +50,7 @@ export class SubscriptionsService {
     return this.planRepository.save(plan);
   }
 
-  async getCurrentSubscription(
-    userId: number,
-  ): Promise<UserSubscription | null> {
+  getCurrentSubscription(userId: number): Promise<UserSubscription | null> {
     return this.userSubscriptionRepository.findOne({
       where: { user: { id: userId } },
       relations: { plan: true },
@@ -115,33 +110,32 @@ export class SubscriptionsService {
       providerReference: chargeResult.reference,
     });
 
-    const savedPayment = await this.paymentRepository.save(payment);
+    return this.dataSource.transaction(async (manager) => {
+      const savedPayment = await manager.save(payment);
 
-    if (!chargeResult.success) {
+      if (chargeResult.success) {
+        const subscription = this.buildActiveSubscription(user, plan);
+        await manager.save(subscription);
+      }
+
       return savedPayment;
-    }
-
-    await this.createActiveSubscription(user, plan);
-
-    return savedPayment;
+    });
   }
 
-  private async createActiveSubscription(
+  private buildActiveSubscription(
     user: User,
     plan: SubscriptionPlan,
-  ): Promise<void> {
+  ): UserSubscription {
     const startDate = new Date();
     const endDate = new Date(startDate);
     endDate.setDate(endDate.getDate() + plan.durationInDays);
 
-    const subscription = this.userSubscriptionRepository.create({
+    return this.userSubscriptionRepository.create({
       user,
       plan,
       status: SubscriptionStatus.ACTIVE,
       startDate,
       endDate,
     });
-
-    await this.userSubscriptionRepository.save(subscription);
   }
 }

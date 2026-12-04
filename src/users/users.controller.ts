@@ -30,7 +30,7 @@ import { imageUploadOptions } from '../images/image-upload.options';
 @ApiTags('users')
 @Controller('users')
 export class UsersController {
-  constructor(private usersService: UsersService) {}
+  constructor(private readonly usersService: UsersService) {}
 
   @Roles(UserRole.ADMIN)
   @Get()
